@@ -1,0 +1,171 @@
+import { DisposableStore } from "../core/emitter";
+import { validateEntryName } from "../core/paths";
+import type { EditorArea } from "../editor/editor-area";
+import { findDefinition, type DefinitionSources } from "../editor/definition-finder";
+import { openLocation } from "../editor/navigation";
+import type { ExtensionService } from "../extensions/extension-service";
+import type { ExtensionHost } from "../extensions/host/extension-host";
+import type { Shell } from "../shell/shell";
+import type { FilesPanel } from "../ui/panels/files-panel";
+import { showPrompt } from "../ui/modal";
+import type { DocumentManager } from "../workspace/document-manager";
+import type { WorkspaceService } from "../workspace/workspace-service";
+import type { CommandDefinition, CommandRegistry } from "./command-registry";
+import type { QuickOpen } from "./quick-open";
+import { MAX_FONT_SIZE, MIN_FONT_SIZE, type Settings } from "./settings";
+
+export interface CommandContext {
+    commands: CommandRegistry;
+    settings: Settings;
+    workspace: WorkspaceService;
+    documents: DocumentManager;
+    editors: EditorArea;
+    extensions: ExtensionService;
+    quickOpen: QuickOpen;
+    shell: Shell;
+    files: FilesPanel;
+    definitions: DefinitionSources;
+    openFolder(path: string): Promise<void>;
+    notify(message: string, kind: "info" | "warning" | "error"): void;
+}
+
+/*
+    Commands the palette shows and keys trigger. Shortcuts follow VS Code where one exists so
+    muscle memory carries over; "mod" is Ctrl, or Cmd on macOS.
+*/
+export function registerBuiltinCommands(context: CommandContext): void {
+    const { commands, editors, shell, quickOpen } = context;
+    const definitions: CommandDefinition[] = [
+        { id: "workbench.quickOpen", title: "Go to File", category: "Go", keybinding: "mod+p", run: () => quickOpen.show() },
+        { id: "workbench.commandPalette", title: "Show All Commands", category: "View", keybinding: "mod+shift+p", run: () => quickOpen.show(">") },
+        { id: "workbench.commandPaletteAlternate", title: "Show All Commands", category: "View", keybinding: "f1", hidden: true, run: () => quickOpen.show(">") },
+        { id: "navigate.goToLine", title: "Go to Line", category: "Go", keybinding: "mod+g", run: () => quickOpen.show(":") },
+        { id: "navigate.goToSymbol", title: "Go to Symbol in File", category: "Go", keybinding: "mod+shift+o", run: () => quickOpen.show("@") },
+        { id: "navigate.goToDefinition", title: "Go to Definition", category: "Go", keybinding: "f12", run: () => goToDefinition(context) },
+        { id: "navigate.back", title: "Go Back", category: "Go", keybinding: "alt+left", run: () => editors.goBack() },
+        { id: "navigate.forward", title: "Go Forward", category: "Go", keybinding: "alt+right", run: () => editors.goForward() },
+        { id: "file.save", title: "Save", category: "File", keybinding: "mod+s", run: () => editors.saveActive() },
+        { id: "file.saveAll", title: "Save All", category: "File", keybinding: "mod+alt+s", run: () => context.documents.saveAll() },
+        { id: "file.newFile", title: "New File", category: "File", keybinding: "mod+n", run: () => newFile(context) },
+        { id: "file.openFolder", title: "Open Folder", category: "File", keybinding: "mod+o", run: () => pickAndOpenFolder(context) },
+        { id: "file.openDefaultFolder", title: "Open Syntext Folder", category: "File", run: () => openDefaultFolder(context) },
+        { id: "editor.close", title: "Close Editor", category: "View", keybinding: "mod+w", run: () => editors.closeActiveEditor() },
+        { id: "view.showExplorer", title: "Show Explorer", category: "View", keybinding: "mod+shift+e", run: () => shell.showFilesTab("explorer", true) },
+        { id: "view.showSearch", title: "Search in Files", category: "View", keybinding: "mod+shift+f", run: () => showSearch(context) },
+        { id: "view.showOutline", title: "Show Outline", category: "View", run: () => shell.showFilesTab("outline", true) },
+        { id: "view.toggleFiles", title: "Toggle Files Panel", category: "View", keybinding: "mod+b", run: () => shell.togglePanel("files") },
+        { id: "view.toggleExtensions", title: "Toggle Extensions Panel", category: "View", keybinding: "mod+shift+x", run: () => shell.togglePanel("extensions") },
+        { id: "editor.toggleWordWrap", title: "Toggle Word Wrap", category: "View", keybinding: "alt+z", run: () => context.settings.set("wordWrap", !context.settings.get("wordWrap")) },
+        { id: "view.zoomIn", title: "Increase Editor Font Size", category: "View", keybinding: "mod+=", run: () => changeFontSize(context, 1) },
+        { id: "view.zoomOut", title: "Decrease Editor Font Size", category: "View", keybinding: "mod+-", run: () => changeFontSize(context, -1) },
+        { id: "preferences.colorTheme", title: "Color Theme", category: "Preferences", run: () => quickOpen.pickColorTheme() },
+        { id: "preferences.iconTheme", title: "File Icon Theme", category: "Preferences", run: () => quickOpen.pickIconTheme() },
+        { id: "editor.changeLanguage", title: "Change Language Mode", category: "Editor", run: () => quickOpen.pickLanguage() },
+        { id: "view.resetLayout", title: "Reset Panel Layout", category: "View", run: () => shell.resetLayout() },
+    ];
+    if (shell.availablePanels.includes("terminal")) {
+        definitions.push({ id: "view.toggleTerminal", title: "Toggle Terminal", category: "View", keybinding: "ctrl+`", run: () => shell.togglePanel("terminal") });
+    }
+    if (shell.canSplitEditor) {
+        definitions.push({ id: "editor.split", title: "Split Editor", category: "View", keybinding: "mod+\\", run: () => editors.splitActive() });
+    }
+    for (const definition of definitions) {
+        commands.register(definition);
+    }
+}
+
+/*
+    Commands contributed by installed extensions run in their sandboxed worker. They are
+    registered again whenever the set of enabled extensions changes.
+*/
+export function registerExtensionCommands(commands: CommandRegistry, extensions: ExtensionService, host: ExtensionHost, notify: CommandContext["notify"]): DisposableStore {
+    const store = new DisposableStore();
+    const names = new Map(extensions.summaries().map((summary) => [summary.manifest.id, summary.manifest.displayName]));
+    const keys = new Map(extensions.keybindings().map((binding) => [binding.command, binding.key]));
+    for (const command of extensions.commands()) {
+        const definition: CommandDefinition = {
+            id: command.command,
+            title: command.title,
+            category: names.get(command.extensionId) ?? command.extensionId,
+            run: () => host.runCommand(command.extensionId, command.command),
+        };
+        const key = keys.get(command.command);
+        if (commands.has(command.command)) {
+            notify(`${command.extensionId} declares the command "${command.command}", which is already taken.`, "warning");
+            continue;
+        }
+        try {
+            store.add(commands.register(key === undefined ? definition : { ...definition, keybinding: key }));
+        } catch (error: unknown) {
+            // A malformed key in the manifest should not cost the extension its command.
+            notify(`${command.extensionId}: ${error instanceof Error ? error.message : String(error)}`, "warning");
+            store.add(commands.register(definition));
+        }
+    }
+    return store;
+}
+
+async function goToDefinition(context: CommandContext): Promise<void> {
+    const active = context.editors.activeEditor;
+    if (active === null) {
+        return;
+    }
+    const state = active.group.view.state;
+    const word = state.wordAt(state.selection.main.head);
+    if (word === null) {
+        return;
+    }
+    const name = state.sliceDoc(word.from, word.to);
+    const location = await findDefinition(name, active.session, context.definitions);
+    if (location === null) {
+        context.notify(`No definition found for "${name}".`, "info");
+        return;
+    }
+    await openLocation(context.editors, context.documents, { ...location, length: name.length });
+}
+
+async function newFile(context: CommandContext): Promise<void> {
+    const root = context.workspace.root;
+    if (root === null) {
+        context.notify("Open a folder before creating files.", "info");
+        return;
+    }
+    const name = await showPrompt({ title: "New File", placeholder: "File name, e.g. main.rs", confirmLabel: "Create", validate: validateEntryName });
+    if (name === null) {
+        return;
+    }
+    const path = await context.workspace.createFile(root, name);
+    await context.editors.openFile(path);
+}
+
+async function pickAndOpenFolder(context: CommandContext): Promise<void> {
+    const path = await context.workspace.pickFolder();
+    if (path !== null) {
+        await context.openFolder(path);
+    }
+}
+
+async function openDefaultFolder(context: CommandContext): Promise<void> {
+    const path = await context.workspace.defaultFolder();
+    if (path === null) {
+        context.notify("This device has no default Syntext folder.", "warning");
+        return;
+    }
+    await context.openFolder(path);
+}
+
+// Opens the search tab and, when text is selected on one line, searches for it.
+function showSearch(context: CommandContext): void {
+    const view = context.editors.activeEditor?.group.view;
+    const selection = view?.state.selection.main;
+    const selected = view === undefined || selection === undefined || selection.empty ? "" : view.state.sliceDoc(selection.from, selection.to);
+    context.shell.showFilesTab("search", true);
+    if (selected.length > 0 && !selected.includes("\n")) {
+        context.files.search.searchFor(selected);
+    }
+}
+
+function changeFontSize(context: CommandContext, delta: number): void {
+    const size = Math.min(Math.max(context.settings.get("fontSize") + delta, MIN_FONT_SIZE), MAX_FONT_SIZE);
+    context.settings.set("fontSize", size);
+}

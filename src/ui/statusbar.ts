@@ -1,0 +1,137 @@
+import type { EditorView } from "@codemirror/view";
+import { DisposableStore } from "../core/emitter";
+import { basename } from "../core/paths";
+import { utf8ByteLength } from "../core/text-size";
+import type { CommandRegistry } from "../app/command-registry";
+import type { EditorArea } from "../editor/editor-area";
+import type { ExtensionService } from "../extensions/extension-service";
+import type { DocumentSession } from "../workspace/document-session";
+import type { WorkspaceService } from "../workspace/workspace-service";
+import { formatBytes, h } from "./dom";
+import { icon } from "./icons";
+
+export interface StatusbarDependencies {
+    editors: EditorArea;
+    workspace: WorkspaceService;
+    extensions: ExtensionService;
+    commands: CommandRegistry;
+    // Phones show a shorter bar: position, language and save state only.
+    compact: boolean;
+}
+
+// Counting bytes walks the whole document, so it waits until typing pauses.
+const SIZE_UPDATE_DELAY_MS = 250;
+const INDENT_LABEL = "Spaces: 4";
+
+// The thin bar under the editor: folder, cursor position, file size, language and save state.
+export class Statusbar {
+    readonly element: HTMLElement;
+    private readonly folder = h("span", { className: "status-item folder" });
+    private readonly position = h("span", { className: "status-item" });
+    private readonly lines = h("span", { className: "status-item" });
+    private readonly size = h("span", { className: "status-item" });
+    private readonly indent = h("span", { className: "status-item", text: INDENT_LABEL });
+    private readonly lineEnding = h("span", { className: "status-item" });
+    private readonly language = h("button", { className: "status-item status-button", attrs: { type: "button" } });
+    private readonly saveState = h("span", { className: "status-item save-state" });
+    private readonly disposables = new DisposableStore();
+    private sessionListeners = new DisposableStore();
+    private sizeTimer: ReturnType<typeof setTimeout> | null = null;
+    private session: DocumentSession | null = null;
+
+    constructor(private readonly deps: StatusbarDependencies) {
+        this.language.title = "Change Language Mode";
+        this.language.addEventListener("click", () => deps.commands.execute("editor.changeLanguage"));
+        const left = h("div", { className: "status-section" }, deps.compact ? null : this.folder, this.position, deps.compact ? null : this.lines, deps.compact ? null : this.size);
+        const right = h("div", { className: "status-section right" }, deps.compact ? null : this.indent, deps.compact ? null : this.lineEnding, this.language, this.saveState);
+        this.element = h("footer", { className: `statusbar${deps.compact ? " compact" : ""}` }, left, right);
+
+        this.disposables.add(deps.workspace.onDidChangeRoot.on(() => this.renderFolder()));
+        this.disposables.add(deps.editors.onDidChangeActiveEditor.on((active) => this.track(active?.session ?? null)));
+        this.disposables.add(deps.editors.onDidChangeActiveView.on((view) => this.renderPosition(view)));
+        this.renderFolder();
+        this.track(deps.editors.activeEditor?.session ?? null);
+    }
+
+    dispose(): void {
+        this.disposables.dispose();
+        this.sessionListeners.dispose();
+        this.cancelSizeUpdate();
+    }
+
+    private renderFolder(): void {
+        const root = this.deps.workspace.root;
+        this.folder.replaceChildren(icon("folder"), h("span", { text: root === null ? "No folder" : basename(root) }));
+        this.folder.title = root ?? "";
+    }
+
+    private track(session: DocumentSession | null): void {
+        this.sessionListeners.dispose();
+        this.sessionListeners = new DisposableStore();
+        this.session = session;
+        this.element.classList.toggle("no-editor", session === null);
+        if (session === null) {
+            this.cancelSizeUpdate();
+            return;
+        }
+        this.sessionListeners.add(session.onDidChangeDirty.on(() => this.renderSaveState()));
+        this.sessionListeners.add(session.onDidChangeLanguage.on(() => this.renderLanguage()));
+        this.sessionListeners.add(session.onDidChangeContent.on(() => this.scheduleSizeUpdate()));
+        this.lineEnding.textContent = session.lineEnding === "\r\n" ? "CRLF" : "LF";
+        this.renderLanguage();
+        this.renderSaveState();
+        this.renderSize();
+        const view = this.deps.editors.activeGroup?.view;
+        if (view !== undefined) {
+            this.renderPosition(view);
+        }
+    }
+
+    private renderPosition(view: EditorView): void {
+        const state = view.state;
+        const main = state.selection.main;
+        const line = state.doc.lineAt(main.head);
+        const selected = main.to - main.from;
+        const selection = selected > 0 ? ` (${selected} selected)` : "";
+        this.position.textContent = `Ln ${line.number}, Col ${main.head - line.from + 1}${selection}`;
+        this.lines.textContent = `${state.doc.lines} lines`;
+    }
+
+    private renderLanguage(): void {
+        if (this.session === null) {
+            return;
+        }
+        const language = this.deps.extensions.languages.getLanguage(this.session.languageId);
+        this.language.textContent = language?.displayName ?? this.session.languageId;
+    }
+
+    private renderSaveState(): void {
+        const dirty = this.session?.isDirty ?? false;
+        this.saveState.replaceChildren(icon(dirty ? "circle" : "check"), h("span", { text: dirty ? "Unsaved" : "Saved" }));
+        this.saveState.classList.toggle("dirty", dirty);
+    }
+
+    private scheduleSizeUpdate(): void {
+        this.cancelSizeUpdate();
+        this.sizeTimer = setTimeout(() => this.renderSize(), SIZE_UPDATE_DELAY_MS);
+    }
+
+    private cancelSizeUpdate(): void {
+        if (this.sizeTimer !== null) {
+            clearTimeout(this.sizeTimer);
+            this.sizeTimer = null;
+        }
+    }
+
+    private renderSize(): void {
+        this.sizeTimer = null;
+        const session = this.session;
+        if (session === null) {
+            return;
+        }
+        // CodeMirror stores lines without their breaks, so add the file's line ending bytes back.
+        const textBytes = utf8ByteLength(session.doc.iterLines());
+        const breakBytes = (session.doc.lines - 1) * session.lineEnding.length;
+        this.size.textContent = formatBytes(textBytes + breakBytes);
+    }
+}

@@ -4,6 +4,7 @@ import { Emitter } from "../core/emitter";
 import { basename, dirname } from "../core/paths";
 import { icon } from "../ui/icons";
 import { h } from "../ui/dom";
+import { logoMark } from "../ui/logo";
 import type { DocumentManager } from "../workspace/document-manager";
 import { peerEdit, type DocumentReplica, type DocumentSession } from "../workspace/document-session";
 import { languageCompartment, wrapCompartment, wrapExtension } from "./editor-setup";
@@ -75,8 +76,8 @@ export class EditorGroup {
         this.emptyState = h(
             "div",
             { className: "editor-empty" },
-            h("div", { className: "editor-empty-mark" }, icon("files", "icon large")),
-            h("div", { className: "editor-empty-text", text: "Open a file from the explorer or press Ctrl+P" }),
+            logoMark("logo-mark editor-empty-mark"),
+            h("div", { className: "editor-empty-text", text: "Open a file from the Files panel or Quick Open" }),
         );
         const viewHost = h("div", { className: "editor-host" });
         this.element = h("section", { className: "editor-group" }, this.tabStrip, viewHost, this.emptyState);

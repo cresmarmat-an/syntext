@@ -1,0 +1,410 @@
+/*
+    Editor groups: a strip of file tabs over one CodeMirror view. CodeMirror injects its own
+    base theme; the selectors below are one class deeper than CodeMirror's so the theme
+    variables win without !important.
+*/
+.editor-group {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    background: var(--editor-bg);
+}
+
+.editor-tabs {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    height: 34px;
+    padding: 4px 6px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: var(--bg-1);
+    border-bottom: 1px solid var(--border-soft);
+    scrollbar-width: none;
+}
+
+.editor-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.editor-group.is-empty .editor-tabs {
+    display: none;
+}
+
+.editor-tab {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    max-width: 240px;
+    padding: 0 4px 0 10px;
+    border: 1px solid transparent;
+    border-bottom: 0;
+    border-radius: var(--radius-small) var(--radius-small) 0 0;
+    color: var(--text-2);
+    cursor: pointer;
+    user-select: none;
+}
+
+.editor-tab:hover {
+    color: var(--text-1);
+    background: var(--hover);
+}
+
+.editor-tab.active {
+    color: var(--text-0);
+    background: var(--editor-bg);
+    border-color: var(--border-soft);
+    box-shadow: 0 -1px 0 var(--accent) inset;
+}
+
+.editor-tab.active::after {
+    /* Covers the strip's bottom border so the active tab joins the editor below it. */
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1px;
+    background: var(--editor-bg);
+}
+
+.editor-tab-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.editor-tab-folder {
+    color: var(--text-3);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+}
+
+.editor-tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-2);
+}
+
+.editor-tab-close .icon {
+    width: 13px;
+    height: 13px;
+}
+
+.editor-tab-close:hover {
+    background: var(--active);
+    color: var(--text-0);
+}
+
+.editor-tab-close .icon:not(.dirty-dot) {
+    visibility: hidden;
+}
+
+.editor-tab-close .dirty-dot {
+    display: none;
+    width: 9px;
+    height: 9px;
+    fill: currentColor;
+}
+
+.editor-tab.active .editor-tab-close .icon:not(.dirty-dot),
+.editor-tab:hover .editor-tab-close .icon:not(.dirty-dot) {
+    visibility: visible;
+}
+
+/* A dirty tab shows a dot in place of the close button until hovered. */
+.editor-tab.dirty .editor-tab-close .dirty-dot {
+    display: block;
+}
+
+.editor-tab.dirty .editor-tab-close .icon:not(.dirty-dot) {
+    display: none;
+}
+
+.editor-tab.dirty .editor-tab-close:hover .dirty-dot {
+    display: none;
+}
+
+.editor-tab.dirty .editor-tab-close:hover .icon:not(.dirty-dot) {
+    display: block;
+    visibility: visible;
+}
+
+.editor-host {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+.editor-group.is-empty .editor-host {
+    display: none;
+}
+
+.editor-empty {
+    display: none;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    color: var(--text-2);
+    background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+    background-size: 18px 18px;
+}
+
+.editor-group.is-empty .editor-empty {
+    display: flex;
+}
+
+.editor-empty-mark {
+    width: 56px;
+    height: 56px;
+    color: var(--text-3);
+    opacity: 0.6;
+}
+
+.editor-empty-text {
+    font-size: var(--font-size-small);
+    text-align: center;
+    line-height: 1.8;
+}
+
+/* CodeMirror */
+
+.editor-host .cm-editor {
+    flex: 1;
+    height: 100%;
+    background: var(--editor-bg);
+    color: var(--editor-fg);
+    font-size: var(--editor-font-size);
+}
+
+.editor-host .cm-editor.cm-focused {
+    outline: none;
+}
+
+.editor-host .cm-editor .cm-scroller {
+    font-family: var(--font-mono);
+    line-height: 1.6;
+}
+
+.editor-host .cm-editor .cm-content {
+    caret-color: var(--editor-cursor);
+    padding: 6px 0 40vh;
+}
+
+.editor-host .cm-editor .cm-cursor,
+.editor-host .cm-editor .cm-dropCursor {
+    border-left: 2px solid var(--editor-cursor);
+}
+
+.editor-host .cm-editor .cm-gutters {
+    background: var(--editor-bg);
+    color: var(--editor-gutter-fg);
+    border-right: 0;
+}
+
+.editor-host .cm-editor .cm-lineNumbers .cm-gutterElement {
+    padding: 0 10px 0 16px;
+    min-width: 36px;
+}
+
+.editor-host .cm-editor .cm-activeLineGutter {
+    background: transparent;
+    color: var(--editor-gutter-active-fg);
+}
+
+.editor-host .cm-editor .cm-activeLine {
+    background: var(--editor-line-highlight);
+}
+
+.editor-host .cm-editor .cm-foldGutter .cm-gutterElement {
+    padding: 0 4px;
+    color: transparent;
+    cursor: pointer;
+    transition: color var(--transition-fast);
+}
+
+.editor-host .cm-editor .cm-gutters:hover .cm-foldGutter .cm-gutterElement {
+    color: var(--editor-gutter-fg);
+}
+
+.editor-host .cm-editor .cm-foldPlaceholder {
+    margin: 0 2px;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-3);
+    color: var(--text-1);
+}
+
+.editor-host .cm-editor .cm-selectionBackground,
+.editor-host .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground,
+.editor-host .cm-editor .cm-content ::selection {
+    background: var(--editor-selection);
+}
+
+.editor-host .cm-editor .cm-selectionMatch {
+    background: var(--accent-soft);
+}
+
+.editor-host .cm-editor.cm-focused .cm-matchingBracket {
+    background: transparent;
+    outline: 1px solid var(--border-strong);
+    border-radius: 2px;
+}
+
+.editor-host .cm-editor .cm-nonmatchingBracket {
+    color: var(--danger);
+}
+
+.editor-host .cm-editor .cm-searchMatch {
+    background: rgba(227, 163, 59, 0.22);
+    outline: 1px solid rgba(227, 163, 59, 0.45);
+}
+
+.editor-host .cm-editor .cm-searchMatch.cm-searchMatch-selected {
+    background: rgba(227, 163, 59, 0.45);
+}
+
+/* The find and replace bar sits at the top of the editor as a compact floating strip. */
+.editor-host .cm-editor .cm-panels {
+    background: var(--bg-2);
+    color: var(--text-1);
+    border-color: var(--border);
+}
+
+.editor-host .cm-editor .cm-panels.cm-panels-top {
+    border-bottom: 1px solid var(--border);
+}
+
+.editor-host .cm-editor .cm-panel.cm-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 6px 34px 6px 10px;
+    font-family: var(--font-ui);
+    font-size: var(--font-size-small);
+}
+
+.editor-host .cm-editor .cm-panel.cm-search br {
+    flex-basis: 100%;
+    height: 0;
+    content: "";
+}
+
+.editor-host .cm-editor .cm-panel.cm-search label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-2);
+    font-size: var(--font-size-small);
+}
+
+.editor-host .cm-editor .cm-textfield {
+    height: 24px;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    background: var(--bg-1);
+    color: var(--text-0);
+    font: inherit;
+    font-family: var(--font-mono);
+}
+
+.editor-host .cm-editor .cm-textfield:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.editor-host .cm-editor .cm-button {
+    height: 24px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    background: var(--bg-3);
+    background-image: none;
+    color: var(--text-0);
+    font: inherit;
+}
+
+.editor-host .cm-editor .cm-button:hover {
+    background: var(--bg-4);
+}
+
+.editor-host .cm-editor .cm-panel.cm-search [name="close"] {
+    top: 6px;
+    right: 8px;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    color: var(--text-2);
+    font-size: 16px;
+    line-height: 20px;
+}
+
+.editor-host .cm-editor .cm-panel.cm-search [name="close"]:hover {
+    background: var(--hover);
+    color: var(--text-0);
+}
+
+.editor-host .cm-editor .cm-tooltip {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    background: var(--bg-2);
+    color: var(--text-0);
+    box-shadow: var(--shadow-overlay);
+}
+
+.editor-host .cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
+    background: var(--accent-soft);
+    color: var(--text-0);
+}
+
+/* Built-in file glyphs take a tint from their language when no icon theme is active. */
+.file-glyph {
+    color: var(--text-2);
+}
+
+.folder-glyph {
+    color: var(--text-2);
+}
+
+.file-glyph[data-language="typescript"],
+.file-glyph[data-language="typescriptreact"] { color: #4c8dff; }
+.file-glyph[data-language="javascript"],
+.file-glyph[data-language="javascriptreact"] { color: #e3c14b; }
+.file-glyph[data-language="rust"] { color: #e0835a; }
+.file-glyph[data-language="python"] { color: #5aa0e0; }
+.file-glyph[data-language="json"],
+.file-glyph[data-language="jsonc"] { color: #d6a84a; }
+.file-glyph[data-language="html"],
+.file-glyph[data-language="xml"] { color: #e8724a; }
+.file-glyph[data-language="css"],
+.file-glyph[data-language="scss"] { color: #7a8cff; }
+.file-glyph[data-language="markdown"] { color: #8fb3d9; }
+.file-glyph[data-language="go"] { color: #4fc3d9; }
+.file-glyph[data-language="java"] { color: #d9805a; }
+.file-glyph[data-language="csharp"] { color: #9b7fe0; }
+.file-glyph[data-language="cpp"],
+.file-glyph[data-language="c"] { color: #6b9ae0; }
+.file-glyph[data-language="lua"],
+.file-glyph[data-language="luau"] { color: #5f7ee8; }
+.file-glyph[data-language="shellscript"] { color: #6fcf8f; }
+.file-glyph[data-language="sql"] { color: #d98fbf; }
+.file-glyph[data-language="toml"],
+.file-glyph[data-language="yaml"] { color: #c98fe0; }

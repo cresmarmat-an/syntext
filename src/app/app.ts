@@ -1,0 +1,304 @@
+import onigWasmUrl from "vscode-oniguruma/release/onig.wasm?url";
+import { EditorSelection } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { basename } from "../core/paths";
+import { EditorArea } from "../editor/editor-area";
+import type { EditorGroupHost } from "../editor/editor-group";
+import { baseEditorExtensions } from "../editor/editor-setup";
+import { buildLanguageSupport } from "../editor/language-support";
+import { SymbolService } from "../editor/symbol-service";
+import { TextMateEngine, type GrammarProvider } from "../editor/textmate/engine";
+import { errorMessage, ExtensionService } from "../extensions/extension-service";
+import { ExtensionHost, type ExtensionHostEditor } from "../extensions/host/extension-host";
+import type { Backend } from "../platform/backend";
+import { createMemoryBackend } from "../platform/memory-backend";
+import { detectPlatform, type PlatformInfo } from "../platform/platform";
+import { createTauriBackend } from "../platform/tauri-backend";
+import { DesktopShell } from "../shell/desktop-shell";
+import { MobileShell } from "../shell/mobile-shell";
+import type { Shell } from "../shell/shell";
+import { h } from "../ui/dom";
+import { FileIconProvider } from "../ui/file-icons";
+import { showChoice } from "../ui/modal";
+import { ExtensionsPanel } from "../ui/panels/extensions-panel";
+import { FilesPanel } from "../ui/panels/files-panel";
+import { TerminalPanel } from "../ui/panels/terminal-panel";
+import { QuickInput } from "../ui/quick-input";
+import { Statusbar } from "../ui/statusbar";
+import { Titlebar } from "../ui/titlebar";
+import { Toasts, type ToastKind } from "../ui/toast";
+import { WelcomeView } from "../ui/welcome";
+import { resizeHandles } from "../ui/window-frame";
+import { DocumentManager } from "../workspace/document-manager";
+import type { DocumentSession } from "../workspace/document-session";
+import { WorkspaceService } from "../workspace/workspace-service";
+import { CommandRegistry } from "./command-registry";
+import { registerBuiltinCommands, registerExtensionCommands, type CommandContext } from "./commands";
+import { QuickOpen } from "./quick-open";
+import { Settings } from "./settings";
+import { ThemeService } from "./theme-service";
+
+// Shortcuts that still reach Syntext while a terminal has focus; every other key goes to the shell.
+const TERMINAL_PASSTHROUGH_COMMANDS = new Set(["workbench.commandPalette", "workbench.commandPaletteAlternate", "view.toggleTerminal", "view.toggleExtensions", "view.showSearch"]);
+
+interface Services {
+    platform: PlatformInfo;
+    backend: Backend;
+    settings: Settings;
+    extensions: ExtensionService;
+    engine: TextMateEngine;
+    icons: FileIconProvider;
+    themes: ThemeService;
+    documents: DocumentManager;
+    workspace: WorkspaceService;
+    symbols: SymbolService;
+    commands: CommandRegistry;
+    notify(message: string, kind?: ToastKind): void;
+    reportError(message: string, error: unknown): void;
+}
+
+// Builds the workbench into `root` and loads extensions and the theme.
+export async function startApp(root: HTMLElement): Promise<void> {
+    const platform = detectPlatform();
+    const isMac = platform.os === "macos";
+    const backend = platform.native ? createTauriBackend(platform) : createMemoryBackend();
+    const settings = new Settings(window.localStorage);
+    const toasts = new Toasts(document.body);
+    const notify = (message: string, kind: ToastKind = "info"): void => toasts.show(message, kind);
+    const reportError = (message: string, error: unknown): void => {
+        console.error(message, error);
+        toasts.show(`${message} ${errorMessage(error)}`, "error");
+    };
+
+    const extensions = new ExtensionService(backend.extensions, settings.get("disabledExtensions"), (ids) => settings.set("disabledExtensions", ids));
+    const grammars: GrammarProvider = {
+        loadRawGrammar: (scopeName) => extensions.loadRawGrammar(scopeName),
+        injectionsFor: (scopeName) => extensions.languages.injectionsFor(scopeName),
+    };
+    const engine = TextMateEngine.create(() => fetch(onigWasmUrl), grammars);
+    // Grammars may have been added or removed, so compiled grammars are dropped.
+    extensions.onDidChange.on(() => engine.setProvider(grammars));
+    const icons = new FileIconProvider();
+    const themes = new ThemeService(extensions, engine, settings, icons);
+    themes.onDidFail.on((message) => notify(message, "warning"));
+    const documents = new DocumentManager(backend.workspace, extensions);
+    const workspace = new WorkspaceService(backend.workspace, settings);
+    const symbols = new SymbolService(engine, extensions);
+    const commands = new CommandRegistry(isMac);
+    commands.onDidFail.on(({ id, error }) => reportError(`Command "${id}" failed.`, error));
+
+    applyPlatformClasses(platform, backend);
+    applyFontSize(settings);
+    settings.onDidChange.on((key) => {
+        if (key === "fontSize") {
+            applyFontSize(settings);
+        }
+    });
+
+    buildWorkbench(root, { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, reportError }, isMac);
+
+    try {
+        await extensions.loadInstalled();
+    } catch (error: unknown) {
+        reportError("Installed extensions could not be loaded.", error);
+    }
+    await themes.applyAll();
+}
+
+function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): void {
+    const { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, reportError } = services;
+    const definitions = { documents, symbols, extensions, workspace: backend.workspace };
+
+    const editorHost: EditorGroupHost = {
+        documents,
+        baseExtensions: () => baseEditorExtensions({ onDefinitionClick: (view, position) => goToDefinitionAt(view, position) }, settings.get("wordWrap"), isMac),
+        buildLanguageSupport: (session) => buildLanguageSupport({ engine, extensions, languageId: session.languageId, path: session.path }),
+        fileIcon: (path, languageId) => icons.fileIcon(path, languageId),
+        confirmClose: (session) => confirmClose(session),
+        reportError,
+    };
+    const editors = new EditorArea(editorHost, documents);
+    // Ctrl or Cmd click: the click has focused that editor's group, so the command uses it.
+    const goToDefinitionAt = (view: EditorView, position: number): void => {
+        view.dispatch({ selection: EditorSelection.cursor(position) });
+        commands.execute("navigate.goToDefinition");
+    };
+    settings.onDidChange.on((key) => {
+        if (key === "wordWrap") {
+            editors.setWordWrap(settings.get("wordWrap"));
+        }
+    });
+
+    const files = new FilesPanel({ workspace, files: backend.workspace, documents, editors, extensions, icons, symbols, reportError, notify }, !platform.mobile);
+    const terminal =
+        backend.terminal.available && !platform.mobile
+            ? new TerminalPanel({
+                  backend: backend.terminal,
+                  workingDirectory: () => workspace.root,
+                  reportError,
+                  isAppShortcut: (event) => {
+                      const id = commands.commandForKey(event);
+                      return id !== null && TERMINAL_PASSTHROUGH_COMMANDS.has(id);
+                  },
+              })
+            : null;
+    themes.onDidChangeKind.on(() => terminal?.refreshTheme());
+    const extensionsPanel = new ExtensionsPanel({ extensions, reportError, notify });
+
+    const workbench = h("div", { className: `workbench ${platform.mobile ? "mobile" : "desktop"}` });
+    const main = h("main", { className: "workbench-main" });
+    const quickInput = new QuickInput(workbench, (error) => reportError("The list could not be shown.", error));
+    const statusbar = new Statusbar({ editors, workspace, extensions, commands, compact: platform.mobile });
+
+    const shell: Shell = platform.mobile
+        ? new MobileShell({ editors, files, extensions: extensionsPanel, statusbar: statusbar.element })
+        : new DesktopShell({ editors, settings, files, terminal, extensions: extensionsPanel, reportError });
+
+    const openFolder = async (path: string): Promise<void> => {
+        if (workspace.root === path) {
+            return;
+        }
+        if (!(await editors.closeAllEditors())) {
+            return;
+        }
+        try {
+            await workspace.open(path);
+        } catch (error: unknown) {
+            reportError(`Could not open ${basename(path)}.`, error);
+        }
+    };
+
+    const quickOpen = new QuickOpen({ input: quickInput, commands, workspace, editors, documents, symbols, extensions, themes, icons });
+    const context: CommandContext = { commands, settings, workspace, documents, editors, extensions, quickOpen, shell, files, definitions, openFolder, notify };
+    registerBuiltinCommands(context);
+
+    const host = new ExtensionHost(extensions, extensionHostEditor(editors, notify));
+    host.onDidFail.on(({ extensionId, message }) => notify(`${extensionId} stopped: ${message}`, "error"));
+    let extensionCommands = registerExtensionCommands(commands, extensions, host, notify);
+    extensions.onDidChange.on(() => {
+        extensionCommands.dispose();
+        extensionCommands = registerExtensionCommands(commands, extensions, host, notify);
+    });
+
+    const titlebar = new Titlebar({ commands, workspace, editors, window: backend.window, shell });
+    const welcome = new WelcomeView({ settings, commands, openFolder, mobile: platform.mobile });
+    main.append(welcome.element, shell.element);
+    workbench.append(titlebar.element, main);
+    if (!platform.mobile) {
+        workbench.append(statusbar.element);
+    }
+    if (backend.window.available && platform.os === "linux") {
+        workbench.append(resizeHandles(backend.window, (error) => reportError("The window could not be resized.", error)));
+    }
+    root.replaceChildren(workbench);
+
+    const showWorkspace = (): void => {
+        const hasFolder = workspace.root !== null;
+        welcome.element.hidden = hasFolder;
+        shell.element.hidden = !hasFolder;
+        workbench.classList.toggle("has-folder", hasFolder);
+    };
+    workspace.onDidChangeRoot.on(showWorkspace);
+    showWorkspace();
+
+    // Bubble phase: an editor or input that handled the key has already called preventDefault.
+    window.addEventListener("keydown", (event) => {
+        if (event.defaultPrevented || event.isComposing) {
+            return;
+        }
+        if (commands.handleKey(event)) {
+            event.preventDefault();
+        }
+    });
+
+    backend.window.onCloseRequested(async () => confirmQuit(documents, reportError));
+}
+
+async function confirmClose(session: DocumentSession): Promise<"save" | "discard" | "cancel"> {
+    return showChoice(
+        "Save changes?",
+        `${basename(session.path)} has unsaved changes.`,
+        [
+            { label: "Don't Save", value: "discard", kind: "danger" },
+            { label: "Cancel", value: "cancel" },
+            { label: "Save", value: "save", kind: "primary" },
+        ],
+        "cancel",
+    );
+}
+
+// Asked when the window is closing. Resolves true when it may close.
+async function confirmQuit(documents: DocumentManager, reportError: Services["reportError"]): Promise<boolean> {
+    const dirty = documents.dirtySessions();
+    if (dirty.length === 0) {
+        return true;
+    }
+    const names = dirty.map((session) => basename(session.path)).join(", ");
+    const decision = await showChoice(
+        "Quit with unsaved changes?",
+        `${dirty.length === 1 ? "This file has" : `${dirty.length} files have`} unsaved changes: ${names}.`,
+        [
+            { label: "Don't Save", value: "discard", kind: "danger" },
+            { label: "Cancel", value: "cancel" },
+            { label: "Save All", value: "save", kind: "primary" },
+        ],
+        "cancel",
+    );
+    if (decision !== "save") {
+        return decision === "discard";
+    }
+    try {
+        await documents.saveAll();
+        return true;
+    } catch (error: unknown) {
+        reportError("Some files could not be saved, so Syntext stays open.", error);
+        return false;
+    }
+}
+
+// What extension scripts can see and change: the active editor only.
+function extensionHostEditor(editors: EditorArea, notify: Services["notify"]): ExtensionHostEditor {
+    const activeView = () => editors.activeGroup?.view ?? null;
+    const clamp = (value: number, length: number): number => Math.min(Math.max(value, 0), length);
+    return {
+        getActive: () => {
+            const active = editors.activeEditor;
+            if (active === null) {
+                return null;
+            }
+            const state = active.group.view.state;
+            const main = state.selection.main;
+            return { path: active.session.path, languageId: active.session.languageId, text: state.doc.toString(), selection: { from: main.from, to: main.to } };
+        },
+        replaceRange: (from, to, text) => {
+            const view = activeView();
+            if (view === null) {
+                throw new Error("No editor is open.");
+            }
+            const length = view.state.doc.length;
+            const start = clamp(Math.min(from, to), length);
+            const end = clamp(Math.max(from, to), length);
+            view.dispatch({ changes: { from: start, to: end, insert: text }, userEvent: "input.extension" });
+        },
+        setSelection: (from, to) => {
+            const view = activeView();
+            if (view === null) {
+                throw new Error("No editor is open.");
+            }
+            const length = view.state.doc.length;
+            view.dispatch({ selection: EditorSelection.single(clamp(from, length), clamp(to, length)), scrollIntoView: true });
+        },
+        showMessage: (extensionId, message, kind) => notify(`${extensionId}: ${message}`, kind),
+    };
+}
+
+function applyPlatformClasses(platform: PlatformInfo, backend: Backend): void {
+    const classes = document.documentElement.classList;
+    classes.add(`os-${platform.os}`, platform.mobile ? "is-mobile" : "is-desktop");
+    classes.toggle("frameless", backend.window.available);
+    classes.toggle("is-browser", !platform.native);
+}
+
+function applyFontSize(settings: Settings): void {
+    document.documentElement.style.setProperty("--editor-font-size", `${settings.get("fontSize")}px`);
+}

@@ -71,13 +71,22 @@ export class CommandRegistry {
 
     // Runs the command bound to a key event. Returns true when one ran.
     handleKey(event: KeyEventLike): boolean {
+        const id = this.commandForKey(event);
+        if (id === null) {
+            return false;
+        }
+        this.execute(id);
+        return true;
+    }
+
+    // The command bound to a key event, without running it.
+    commandForKey(event: KeyEventLike): string | null {
         for (const [id, command] of this.commands) {
             if (command.binding !== null && matchesKeybinding(command.binding, event)) {
-                this.execute(id);
-                return true;
+                return id;
             }
         }
-        return false;
+        return null;
     }
 
     shortcutFor(id: string): string | null {

@@ -1,0 +1,230 @@
+/*
+    Phone layout: one editor card, a compact status line, a key row that appears while typing,
+    and a bottom navigation that opens Files, Search, Outline and Extensions as a sheet.
+    Insets keep controls clear of notches and the gesture bar.
+*/
+.workbench.mobile {
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+
+.workbench.mobile .titlebar {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 0 6px;
+}
+
+.workbench.mobile .titlebar-section.right,
+.workbench.mobile .titlebar .history-button {
+    display: none;
+}
+
+.workbench.mobile .titlebar-center {
+    justify-content: flex-end;
+}
+
+.workbench.mobile .breadcrumb {
+    max-width: 100%;
+}
+
+.workbench.mobile .icon-button {
+    width: 34px;
+    height: 34px;
+}
+
+.mobile-shell {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+
+.mobile-editor {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    margin: 6px 6px 0;
+    overflow: hidden;
+}
+
+.statusbar.compact {
+    gap: 8px;
+    padding: 0 10px;
+    border-top: 0;
+    background: transparent;
+}
+
+.statusbar.compact .status-section {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.key-accessory {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+    border-top: 1px solid var(--border-soft);
+    background: var(--bg-1);
+}
+
+.mobile-shell.editor-focused .key-accessory {
+    display: flex;
+}
+
+/* While typing, the keyboard covers the navigation, so the key row takes its place. */
+.mobile-shell.editor-focused .mobile-nav {
+    display: none;
+}
+
+.key-accessory-symbols {
+    display: flex;
+    flex: 1;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.key-accessory-symbols::-webkit-scrollbar {
+    display: none;
+}
+
+.accessory-key {
+    flex: none;
+    min-width: 36px;
+    height: 36px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-small);
+    background: var(--bg-3);
+    color: var(--text-0);
+    box-shadow: var(--shadow-control);
+}
+
+.accessory-key.symbol {
+    padding: 0 8px;
+    font-family: var(--font-mono);
+    font-size: 15px;
+}
+
+.mobile-nav {
+    display: flex;
+    justify-content: space-around;
+    gap: 4px;
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-soft);
+    background: var(--bg-1);
+}
+
+.mobile-nav-button {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    max-width: 96px;
+    padding: 6px 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-2);
+    font: inherit;
+    font-size: var(--font-size-tiny);
+}
+
+.mobile-nav-button .icon {
+    width: 19px;
+    height: 19px;
+}
+
+.mobile-nav-button.active {
+    background: var(--active);
+    color: var(--text-0);
+}
+
+.sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    display: flex;
+    align-items: flex-end;
+    background: var(--backdrop);
+}
+
+
+.sheet {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: min(78dvh, 640px);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-color: var(--border);
+    border-bottom: 0;
+    border-radius: var(--radius-large) var(--radius-large) 0 0;
+    box-shadow: var(--shadow-overlay);
+    animation: sheet-in 180ms ease-out;
+}
+
+.sheet-handle {
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin: 8px auto 2px;
+    border-radius: 2px;
+    background: var(--border-strong);
+}
+
+.sheet-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 8px 2px 16px;
+}
+
+.sheet-title {
+    color: var(--text-0);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.sheet-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+/* Rows are taller on touch screens so they are easy to hit. */
+.workbench.mobile .tree-row,
+.workbench.mobile .outline-row,
+.workbench.mobile .search-file {
+    height: 36px;
+}
+
+.workbench.mobile .search-match {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.workbench.mobile .panel-filter,
+.workbench.mobile .search-field {
+    height: 36px;
+}
+
+.workbench.mobile .quick-input-backdrop {
+    padding-top: 8px;
+}
+
+.workbench.mobile .quick-input-item {
+    height: 40px;
+}
+
+@keyframes sheet-in {
+    from {
+        transform: translateY(24px);
+        opacity: 0;
+    }
+}

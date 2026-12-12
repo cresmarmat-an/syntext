@@ -82,6 +82,20 @@ export class DocumentSession {
         this.onDidChangeContent.emit();
     }
 
+    /*
+        Applies an edit that no editor made, such as a workspace-wide replace. Every replica
+        receives it as a peer edit, so it is not part of any editor's undo history.
+    */
+    applyChanges(changes: ChangeSet): void {
+        this.currentDoc = changes.apply(this.currentDoc);
+        this.contentVersion++;
+        for (const replica of this.replicas) {
+            replica.applyPeerChanges(changes);
+        }
+        this.updateDirty();
+        this.onDidChangeContent.emit();
+    }
+
     // File contents of a snapshot of this document, with the file's own line endings.
     textOf(doc: Text): string {
         return doc.sliceString(0, doc.length, this.lineEnding);

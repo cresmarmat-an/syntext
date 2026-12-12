@@ -110,7 +110,16 @@ export function createMemoryBackend(): Backend {
             uninstall: unsupported,
         },
         terminal: { available: false, spawn: unsupported, write: unsupported, resize: unsupported, kill: unsupported },
-        window: { available: false, minimize: unsupported, toggleMaximize: unsupported, close: unsupported, startResize: unsupported },
+        window: {
+            available: false,
+            minimize: unsupported,
+            toggleMaximize: unsupported,
+            close: unsupported,
+            startResize: unsupported,
+            isMaximized: async () => false,
+            onResized: () => undefined,
+            onCloseRequested: () => undefined,
+        },
         dialogs: { confirm: async (message) => window.confirm(message) },
     };
 }

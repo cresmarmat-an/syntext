@@ -1,0 +1,101 @@
+/*
+    Design tokens. Surfaces step up in lightness (bg-0 is the window, bg-3 a hovered control),
+    and panels are lifted off the window with a hairline border and a soft layered shadow,
+    so the workbench reads as stacked cards instead of a flat sheet.
+*/
+:root {
+    --font-ui: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Roboto", "Ubuntu", sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", "SF Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+    --font-size-ui: 12.5px;
+    --font-size-small: 11.5px;
+    --font-size-tiny: 10.5px;
+    --editor-font-size: 13px;
+
+    --radius-small: 5px;
+    --radius: 8px;
+    --radius-large: 12px;
+    --gap: 8px;
+    --titlebar-height: 40px;
+    --statusbar-height: 26px;
+    --panel-header-height: 34px;
+    --row-height: 24px;
+    --transition-fast: 120ms ease;
+}
+
+:root,
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg-0: #0b0d10;
+    --bg-1: #111418;
+    --bg-2: #161a1f;
+    --bg-3: #1d2228;
+    --bg-4: #252b33;
+    --border-soft: rgba(255, 255, 255, 0.055);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text-0: #e6e8eb;
+    --text-1: #a3a9b3;
+    --text-2: #6b727d;
+    --text-3: #4b515a;
+    --accent: #4c8dff;
+    --accent-soft: rgba(76, 141, 255, 0.16);
+    --accent-contrast: #ffffff;
+    --success: #3fbf7f;
+    --warning: #e3a33b;
+    --danger: #ef5b5b;
+    --selection: rgba(76, 141, 255, 0.28);
+    --hover: rgba(255, 255, 255, 0.045);
+    --active: rgba(255, 255, 255, 0.075);
+    --dot-color: rgba(255, 255, 255, 0.06);
+    --panel-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0%, rgba(255, 255, 255, 0) 120px);
+    --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 28px -8px rgba(0, 0, 0, 0.55);
+    --shadow-overlay: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 4px 12px rgba(0, 0, 0, 0.4), 0 24px 64px -12px rgba(0, 0, 0, 0.7);
+    --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 1px 2px rgba(0, 0, 0, 0.4);
+    --backdrop: rgba(4, 5, 7, 0.55);
+
+    --editor-bg: #0e1114;
+    --editor-fg: #d4d7dc;
+    --editor-line-highlight: rgba(255, 255, 255, 0.035);
+    --editor-selection: rgba(76, 141, 255, 0.28);
+    --editor-cursor: #e6e8eb;
+    --editor-gutter-fg: #4b515a;
+    --editor-gutter-active-fg: #a3a9b3;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg-0: #e9ebee;
+    --bg-1: #f6f7f9;
+    --bg-2: #ffffff;
+    --bg-3: #eef0f3;
+    --bg-4: #e2e5ea;
+    --border-soft: rgba(15, 23, 42, 0.06);
+    --border: rgba(15, 23, 42, 0.1);
+    --border-strong: rgba(15, 23, 42, 0.18);
+    --text-0: #1b1f24;
+    --text-1: #4d5560;
+    --text-2: #7b838e;
+    --text-3: #a4abb5;
+    --accent: #2f6fe4;
+    --accent-soft: rgba(47, 111, 228, 0.12);
+    --success: #1f9d61;
+    --warning: #b7791f;
+    --danger: #d64545;
+    --selection: rgba(47, 111, 228, 0.2);
+    --hover: rgba(15, 23, 42, 0.045);
+    --active: rgba(15, 23, 42, 0.075);
+    --dot-color: rgba(15, 23, 42, 0.09);
+    --panel-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 120px);
+    --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(15, 23, 42, 0.08), 0 10px 28px -10px rgba(15, 23, 42, 0.18);
+    --shadow-overlay: 0 4px 12px rgba(15, 23, 42, 0.12), 0 24px 64px -12px rgba(15, 23, 42, 0.3);
+    --shadow-control: 0 1px 2px rgba(15, 23, 42, 0.1);
+    --backdrop: rgba(15, 23, 42, 0.25);
+
+    --editor-bg: #ffffff;
+    --editor-fg: #1f2328;
+    --editor-line-highlight: rgba(15, 23, 42, 0.035);
+    --editor-selection: rgba(47, 111, 228, 0.2);
+    --editor-cursor: #1b1f24;
+    --editor-gutter-fg: #a4abb5;
+    --editor-gutter-active-fg: #4d5560;
+}

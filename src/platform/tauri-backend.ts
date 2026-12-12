@@ -82,6 +82,17 @@ function createWindowControls(platform: PlatformInfo): WindowControls {
         toggleMaximize: () => appWindow.toggleMaximize(),
         close: () => appWindow.close(),
         startResize: (direction: ResizeDirection) => appWindow.startResizeDragging(direction),
+        isMaximized: () => appWindow.isMaximized(),
+        onResized: (listener) => {
+            void appWindow.onResized(() => listener());
+        },
+        onCloseRequested: (shouldClose) => {
+            void appWindow.onCloseRequested(async (event) => {
+                if (!(await shouldClose())) {
+                    event.preventDefault();
+                }
+            });
+        },
     };
 }
 

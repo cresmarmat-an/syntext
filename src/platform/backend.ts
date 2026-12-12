@@ -65,6 +65,13 @@ export interface WindowControls {
     toggleMaximize(): Promise<void>;
     close(): Promise<void>;
     startResize(direction: ResizeDirection): Promise<void>;
+    isMaximized(): Promise<boolean>;
+    onResized(listener: () => void): void;
+    /*
+        Asked before the window closes, whatever closed it (title bar button, keyboard, OS).
+        Resolving false keeps the window open.
+    */
+    onCloseRequested(shouldClose: () => Promise<boolean>): void;
 }
 
 export type ResizeDirection = "North" | "South" | "East" | "West" | "NorthEast" | "NorthWest" | "SouthEast" | "SouthWest";

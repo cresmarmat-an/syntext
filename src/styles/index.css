@@ -1,0 +1,9 @@
+/* Load order matters: tokens first, then shared pieces, then the specific areas. */
+@import "./tokens.css";
+@import "./base.css";
+@import "./workbench.css";
+@import "./dock.css";
+@import "./editor.css";
+@import "./panels.css";
+@import "./overlays.css";
+@import "./mobile.css";

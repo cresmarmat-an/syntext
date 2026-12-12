@@ -1,0 +1,370 @@
+.workbench {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg-0);
+}
+
+.workbench-main {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.logo-mark {
+    width: 18px;
+    height: 18px;
+    color: var(--text-0);
+}
+
+/* Title bar: frameless on desktop, so the empty parts drag the window. */
+.titlebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    align-items: center;
+    height: var(--titlebar-height);
+    padding: 0 6px 0 10px;
+    border-bottom: 1px solid var(--border-soft);
+    background: linear-gradient(180deg, var(--bg-1), var(--bg-0));
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.titlebar-section {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+}
+
+.titlebar-section.right {
+    justify-content: flex-end;
+}
+
+.titlebar-logo {
+    display: flex;
+    align-items: center;
+    margin-right: 8px;
+    padding: 4px;
+}
+
+.titlebar .icon-button.toggle.active {
+    background: var(--active);
+    color: var(--text-0);
+    box-shadow: var(--shadow-control);
+}
+
+.titlebar-divider {
+    width: 1px;
+    height: 18px;
+    margin: 0 6px;
+    background: var(--border);
+}
+
+.titlebar-center {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    height: 100%;
+    align-items: center;
+}
+
+.breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    max-width: 52vw;
+    padding: 3px 10px;
+    border-radius: var(--radius-small);
+    color: var(--text-2);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.breadcrumb-segment {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.breadcrumb-segment.current {
+    color: var(--text-0);
+    font-family: var(--font-ui);
+    font-weight: 600;
+    flex: none;
+}
+
+.breadcrumb-separator {
+    width: 12px;
+    height: 12px;
+    color: var(--text-3);
+}
+
+.window-controls {
+    display: flex;
+    gap: 2px;
+}
+
+.window-button {
+    width: 32px;
+    height: 28px;
+}
+
+.window-button.close:hover {
+    background: var(--danger);
+    color: #ffffff;
+}
+
+/* Status bar */
+.statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: var(--statusbar-height);
+    padding: 0 12px;
+    border-top: 1px solid var(--border-soft);
+    background: var(--bg-0);
+    color: var(--text-2);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-tiny);
+    white-space: nowrap;
+}
+
+.status-section {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.status-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.status-item .icon {
+    width: 12px;
+    height: 12px;
+}
+
+.status-button {
+    padding: 2px 6px;
+    margin: 0 -6px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+.status-button:hover {
+    background: var(--hover);
+    color: var(--text-0);
+}
+
+.save-state {
+    color: var(--success);
+}
+
+.save-state.dirty {
+    color: var(--warning);
+}
+
+.statusbar.no-editor .status-item:not(.folder) {
+    display: none;
+}
+
+/* Welcome card over the dotted backdrop */
+.welcome {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    overflow: auto;
+    background-color: var(--bg-0);
+    background-image: radial-gradient(var(--dot-color) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+}
+
+.welcome-card {
+    width: min(440px, 100%);
+    padding: 28px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-large);
+    background: var(--panel-sheen), var(--bg-1);
+    box-shadow: var(--shadow-overlay);
+}
+
+.welcome-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: linear-gradient(180deg, var(--bg-3), var(--bg-2));
+    box-shadow: var(--shadow-control);
+}
+
+.welcome-logo .logo-mark {
+    width: 24px;
+    height: 24px;
+}
+
+.welcome-title {
+    margin: 16px 0 4px;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+}
+
+.welcome-subtitle {
+    margin: 0 0 20px;
+    color: var(--text-1);
+}
+
+.welcome-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.welcome-actions .primary-button {
+    flex: 1;
+}
+
+.welcome-hint {
+    display: inline-flex;
+    gap: 3px;
+}
+
+.welcome-recent {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-soft);
+}
+
+.welcome-section-title {
+    margin-bottom: 8px;
+    color: var(--text-2);
+    font-size: var(--font-size-small);
+    font-weight: 500;
+}
+
+.welcome-recent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.welcome-recent-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 34px;
+    padding: 0 6px 0 10px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-small);
+    background: var(--bg-0);
+    text-align: left;
+    transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.welcome-recent-row:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-2);
+}
+
+.welcome-recent-row > .icon {
+    color: var(--text-2);
+}
+
+.welcome-recent-name {
+    flex: none;
+    font-weight: 600;
+}
+
+.welcome-recent-path {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-2);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-tiny);
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    direction: rtl;
+}
+
+.welcome-recent-remove {
+    width: 22px;
+    height: 22px;
+    opacity: 0;
+}
+
+.welcome-recent-row:hover .welcome-recent-remove,
+.welcome-recent-remove:focus-visible {
+    opacity: 1;
+}
+
+/* Linux resize strips around the frameless window */
+.window-frame {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1000;
+}
+
+:root.window-maximized .window-frame {
+    display: none;
+}
+
+.resize-handle {
+    position: absolute;
+    pointer-events: auto;
+}
+
+.resize-handle.n,
+.resize-handle.s {
+    left: 8px;
+    right: 8px;
+    height: 4px;
+    cursor: ns-resize;
+}
+
+.resize-handle.e,
+.resize-handle.w {
+    top: 8px;
+    bottom: 8px;
+    width: 4px;
+    cursor: ew-resize;
+}
+
+.resize-handle.n { top: 0; }
+.resize-handle.s { bottom: 0; }
+.resize-handle.e { right: 0; }
+.resize-handle.w { left: 0; }
+
+.resize-handle.ne,
+.resize-handle.nw,
+.resize-handle.se,
+.resize-handle.sw {
+    width: 8px;
+    height: 8px;
+}
+
+.resize-handle.ne { top: 0; right: 0; cursor: nesw-resize; }
+.resize-handle.nw { top: 0; left: 0; cursor: nwse-resize; }
+.resize-handle.se { bottom: 0; right: 0; cursor: nwse-resize; }
+.resize-handle.sw { bottom: 0; left: 0; cursor: nesw-resize; }
