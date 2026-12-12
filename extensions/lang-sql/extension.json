@@ -1,0 +1,28 @@
+{
+  "id": "syntext.lang-sql",
+  "displayName": "SQL Language Basics",
+  "description": "Syntax highlighting, comments and brackets for SQL.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "sql",
+        "aliases": [
+          "SQL"
+        ],
+        "extensions": [
+          ".sql"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "sql",
+        "scopeName": "source.sql",
+        "path": "./syntaxes/sql.tmLanguage.json"
+      }
+    ]
+  }
+}

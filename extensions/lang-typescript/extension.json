@@ -1,0 +1,45 @@
+{
+  "id": "syntext.lang-typescript",
+  "displayName": "TypeScript Language Basics",
+  "description": "Syntax highlighting, comments and brackets for TypeScript, TypeScript JSX.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "typescript",
+        "aliases": [
+          "TypeScript"
+        ],
+        "extensions": [
+          ".ts",
+          ".mts",
+          ".cts"
+        ],
+        "configuration": "./typescript.language-configuration.json"
+      },
+      {
+        "id": "typescriptreact",
+        "aliases": [
+          "TypeScript JSX"
+        ],
+        "extensions": [
+          ".tsx"
+        ],
+        "configuration": "./typescriptreact.language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "typescript",
+        "scopeName": "source.ts",
+        "path": "./syntaxes/typescript.tmLanguage.json"
+      },
+      {
+        "language": "typescriptreact",
+        "scopeName": "source.tsx",
+        "path": "./syntaxes/tsx.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "syntext.lang-csharp",
+  "displayName": "C# Language Basics",
+  "description": "Syntax highlighting, comments and brackets for C#.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "csharp",
+        "aliases": [
+          "C#"
+        ],
+        "extensions": [
+          ".cs",
+          ".csx"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "csharp",
+        "scopeName": "source.cs",
+        "path": "./syntaxes/csharp.tmLanguage.json"
+      }
+    ]
+  }
+}

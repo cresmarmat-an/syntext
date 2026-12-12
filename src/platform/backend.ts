@@ -1,0 +1,82 @@
+import type { LineMatch, SearchOptions } from "../core/text-search";
+
+export interface DirEntry {
+    name: string;
+    path: string;
+    kind: "file" | "directory";
+}
+
+export interface FileMatches {
+    path: string;
+    matches: LineMatch[];
+}
+
+export interface WorkspaceSearchResult {
+    files: FileMatches[];
+    // True when the match or file limit cut the search short.
+    truncated: boolean;
+}
+
+export interface WorkspaceBackend {
+    // Folder a phone opens by default, inside the app's own storage. Null on desktop.
+    defaultWorkspace(): Promise<string | null>;
+    // Validates the folder and makes it the root every other call is confined to.
+    openWorkspace(path: string): Promise<string>;
+    pickFolder(): Promise<string | null>;
+    readDir(path: string): Promise<DirEntry[]>;
+    readFile(path: string): Promise<string>;
+    writeFile(path: string, contents: string): Promise<void>;
+    createFile(path: string): Promise<void>;
+    createDir(path: string): Promise<void>;
+    listFiles(limit: number): Promise<string[]>;
+    search(options: SearchOptions, maxMatches: number): Promise<WorkspaceSearchResult>;
+}
+
+export interface InstalledExtensionRecord {
+    id: string;
+    // Contents of the extension's extension.json.
+    manifest: string;
+}
+
+export interface ExtensionBackend {
+    // Folder installs need a native folder picker, which Android does not offer.
+    readonly canInstallFolder: boolean;
+    list(): Promise<InstalledExtensionRecord[]>;
+    readFile(extensionId: string, relativePath: string): Promise<string>;
+    installZip(bytes: Uint8Array): Promise<InstalledExtensionRecord>;
+    installFolder(path: string): Promise<InstalledExtensionRecord>;
+    pickFolder(): Promise<string | null>;
+    uninstall(extensionId: string): Promise<void>;
+}
+
+export type TerminalEvent = { kind: "data"; data: string } | { kind: "exit"; code: number | null };
+
+export interface TerminalBackend {
+    readonly available: boolean;
+    spawn(cwd: string | null, cols: number, rows: number, onEvent: (event: TerminalEvent) => void): Promise<number>;
+    write(id: number, data: string): Promise<void>;
+    resize(id: number, cols: number, rows: number): Promise<void>;
+    kill(id: number): Promise<void>;
+}
+
+export interface WindowControls {
+    readonly available: boolean;
+    minimize(): Promise<void>;
+    toggleMaximize(): Promise<void>;
+    close(): Promise<void>;
+    startResize(direction: ResizeDirection): Promise<void>;
+}
+
+export type ResizeDirection = "North" | "South" | "East" | "West" | "NorthEast" | "NorthWest" | "SouthEast" | "SouthWest";
+
+export interface Dialogs {
+    confirm(message: string, title: string): Promise<boolean>;
+}
+
+export interface Backend {
+    workspace: WorkspaceBackend;
+    extensions: ExtensionBackend;
+    terminal: TerminalBackend;
+    window: WindowControls;
+    dialogs: Dialogs;
+}

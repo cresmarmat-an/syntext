@@ -1,0 +1,34 @@
+{
+  "id": "syntext.lang-xml",
+  "displayName": "XML Language Basics",
+  "description": "Syntax highlighting, comments and brackets for XML.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "xml",
+        "aliases": [
+          "XML"
+        ],
+        "extensions": [
+          ".xml",
+          ".svg",
+          ".xsd",
+          ".plist",
+          ".rbxmx",
+          ".tmlanguage",
+          ".tmtheme"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "xml",
+        "scopeName": "text.xml",
+        "path": "./syntaxes/xml.tmLanguage.json"
+      }
+    ]
+  }
+}

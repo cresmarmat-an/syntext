@@ -1,0 +1,31 @@
+{
+  "source": "tm-grammars",
+  "files": {
+    "lang-typescript/syntaxes/typescript.tmLanguage.json": "typescript",
+    "lang-typescript/syntaxes/tsx.tmLanguage.json": "tsx",
+    "lang-javascript/syntaxes/javascript.tmLanguage.json": "javascript",
+    "lang-javascript/syntaxes/jsx.tmLanguage.json": "jsx",
+    "lang-json/syntaxes/json.tmLanguage.json": "json",
+    "lang-json/syntaxes/jsonc.tmLanguage.json": "jsonc",
+    "lang-css/syntaxes/css.tmLanguage.json": "css",
+    "lang-css/syntaxes/scss.tmLanguage.json": "scss",
+    "lang-html/syntaxes/html.tmLanguage.json": "html",
+    "lang-markdown/syntaxes/markdown.tmLanguage.json": "markdown",
+    "lang-python/syntaxes/python.tmLanguage.json": "python",
+    "lang-python/syntaxes/regexp.tmLanguage.json": "regexp",
+    "lang-rust/syntaxes/rust.tmLanguage.json": "rust",
+    "lang-go/syntaxes/go.tmLanguage.json": "go",
+    "lang-cpp/syntaxes/c.tmLanguage.json": "c",
+    "lang-cpp/syntaxes/cpp.tmLanguage.json": "cpp",
+    "lang-cpp/syntaxes/cpp-macro.tmLanguage.json": "cpp-macro",
+    "lang-csharp/syntaxes/csharp.tmLanguage.json": "csharp",
+    "lang-java/syntaxes/java.tmLanguage.json": "java",
+    "lang-lua/syntaxes/lua.tmLanguage.json": "lua",
+    "lang-luau/syntaxes/luau.tmLanguage.json": "luau",
+    "lang-shellscript/syntaxes/shellscript.tmLanguage.json": "shellscript",
+    "lang-yaml/syntaxes/yaml.tmLanguage.json": "yaml",
+    "lang-toml/syntaxes/toml.tmLanguage.json": "toml",
+    "lang-xml/syntaxes/xml.tmLanguage.json": "xml",
+    "lang-sql/syntaxes/sql.tmLanguage.json": "sql"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "syntext.lang-html",
+  "displayName": "HTML Language Basics",
+  "description": "Syntax highlighting, comments and brackets for HTML.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "html",
+        "aliases": [
+          "HTML"
+        ],
+        "extensions": [
+          ".html",
+          ".htm",
+          ".xhtml",
+          ".vue",
+          ".svelte"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "html",
+        "scopeName": "text.html.basic",
+        "path": "./syntaxes/html.tmLanguage.json",
+        "embeddedLanguages": {
+          "source.css": "css",
+          "source.js": "javascript"
+        }
+      }
+    ]
+  }
+}

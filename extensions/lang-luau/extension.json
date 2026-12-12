@@ -1,0 +1,28 @@
+{
+  "id": "syntext.lang-luau",
+  "displayName": "Luau Language Basics",
+  "description": "Syntax highlighting, comments and brackets for Luau.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "luau",
+        "aliases": [
+          "Luau"
+        ],
+        "extensions": [
+          ".luau"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "luau",
+        "scopeName": "source.luau",
+        "path": "./syntaxes/luau.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "syntext.lang-shellscript",
+  "displayName": "Shell Script Language Basics",
+  "description": "Syntax highlighting, comments and brackets for Shell Script.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "shellscript",
+        "aliases": [
+          "Shell Script"
+        ],
+        "extensions": [
+          ".sh",
+          ".bash",
+          ".zsh"
+        ],
+        "filenames": [
+          ".bashrc",
+          ".zshrc",
+          ".profile"
+        ],
+        "firstLine": "^#!.*\\b(bash|sh|zsh)\\b",
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "shellscript",
+        "scopeName": "source.shell",
+        "path": "./syntaxes/shellscript.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "syntext.lang-python",
+  "displayName": "Python Language Basics",
+  "description": "Syntax highlighting, comments and brackets for Python.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "python",
+        "aliases": [
+          "Python"
+        ],
+        "extensions": [
+          ".py",
+          ".pyw",
+          ".pyi"
+        ],
+        "firstLine": "^#!.*\\bpython",
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "python",
+        "scopeName": "source.python",
+        "path": "./syntaxes/python.tmLanguage.json"
+      },
+      {
+        "scopeName": "source.regexp.python",
+        "path": "./syntaxes/regexp.tmLanguage.json"
+      }
+    ]
+  }
+}

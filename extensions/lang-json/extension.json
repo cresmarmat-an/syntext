@@ -1,0 +1,52 @@
+{
+  "id": "syntext.lang-json",
+  "displayName": "JSON Language Basics",
+  "description": "Syntax highlighting, comments and brackets for JSON, JSON with Comments.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "json",
+        "aliases": [
+          "JSON"
+        ],
+        "extensions": [
+          ".json",
+          ".webmanifest"
+        ],
+        "configuration": "./json.language-configuration.json"
+      },
+      {
+        "id": "jsonc",
+        "aliases": [
+          "JSON with Comments"
+        ],
+        "extensions": [
+          ".jsonc",
+          ".code-snippets"
+        ],
+        "filenames": [
+          "tsconfig.json",
+          "jsconfig.json",
+          "extension.json",
+          ".luaurc",
+          "settings.json"
+        ],
+        "configuration": "./jsonc.language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "json",
+        "scopeName": "source.json",
+        "path": "./syntaxes/json.tmLanguage.json"
+      },
+      {
+        "language": "jsonc",
+        "scopeName": "source.json.comments",
+        "path": "./syntaxes/jsonc.tmLanguage.json"
+      }
+    ]
+  }
+}

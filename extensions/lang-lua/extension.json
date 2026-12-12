@@ -1,0 +1,28 @@
+{
+  "id": "syntext.lang-lua",
+  "displayName": "Lua Language Basics",
+  "description": "Syntax highlighting, comments and brackets for Lua.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "lua",
+        "aliases": [
+          "Lua"
+        ],
+        "extensions": [
+          ".lua"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lua",
+        "scopeName": "source.lua",
+        "path": "./syntaxes/lua.tmLanguage.json"
+      }
+    ]
+  }
+}

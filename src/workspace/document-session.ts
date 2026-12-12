@@ -1,0 +1,103 @@
+import { Annotation, Text, Transaction, type ChangeSet } from "@codemirror/state";
+import { Emitter } from "../core/emitter";
+
+// Marks transactions that replay an edit made in another editor showing the same file.
+export const peerEdit = Annotation.define<boolean>();
+
+// Something that holds an editor state for this document: an open view or a background tab.
+export interface DocumentReplica {
+    applyPeerChanges(changes: ChangeSet): void;
+}
+
+/*
+    One open file. Several editors (split views, background tabs) can show it; each keeps its
+    own selection and undo history, and edits are forwarded between them so the text stays
+    identical. The session tracks the saved text to know whether the file is dirty.
+*/
+export class DocumentSession {
+    private currentDoc: Text;
+    private savedDoc: Text;
+    // Files with Windows line endings keep them on save.
+    readonly lineEnding: "\n" | "\r\n";
+    private dirty = false;
+    private contentVersion = 0;
+    private readonly replicas = new Set<DocumentReplica>();
+
+    readonly onDidChangeDirty = new Emitter<boolean>();
+    readonly onDidChangeContent = new Emitter<void>();
+    readonly onDidChangeLanguage = new Emitter<string>();
+
+    constructor(
+        readonly path: string,
+        text: string,
+        private language: string,
+    ) {
+        this.lineEnding = text.includes("\r\n") ? "\r\n" : "\n";
+        this.currentDoc = Text.of(text.split(/\r\n?|\n/));
+        this.savedDoc = this.currentDoc;
+    }
+
+    get doc(): Text {
+        return this.currentDoc;
+    }
+
+    get isDirty(): boolean {
+        return this.dirty;
+    }
+
+    get version(): number {
+        return this.contentVersion;
+    }
+
+    get languageId(): string {
+        return this.language;
+    }
+
+    setLanguage(languageId: string): void {
+        if (languageId !== this.language) {
+            this.language = languageId;
+            this.onDidChangeLanguage.emit(languageId);
+        }
+    }
+
+    attach(replica: DocumentReplica): () => void {
+        this.replicas.add(replica);
+        return () => this.replicas.delete(replica);
+    }
+
+    get replicaCount(): number {
+        return this.replicas.size;
+    }
+
+    // Called by the replica that produced the edit; every other replica receives it.
+    recordEdit(source: DocumentReplica, transaction: Transaction): void {
+        this.currentDoc = transaction.newDoc;
+        this.contentVersion++;
+        for (const replica of this.replicas) {
+            if (replica !== source) {
+                replica.applyPeerChanges(transaction.changes);
+            }
+        }
+        this.updateDirty();
+        this.onDidChangeContent.emit();
+    }
+
+    // File contents of a snapshot of this document, with the file's own line endings.
+    textOf(doc: Text): string {
+        return doc.sliceString(0, doc.length, this.lineEnding);
+    }
+
+    markSaved(savedDoc: Text): void {
+        this.savedDoc = savedDoc;
+        this.updateDirty();
+    }
+
+    private updateDirty(): void {
+        // Comparing lengths first skips the full comparison for almost every keystroke.
+        const dirty = this.currentDoc.length !== this.savedDoc.length || !this.currentDoc.eq(this.savedDoc);
+        if (dirty !== this.dirty) {
+            this.dirty = dirty;
+            this.onDidChangeDirty.emit(dirty);
+        }
+    }
+}

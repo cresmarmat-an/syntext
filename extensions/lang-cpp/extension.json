@@ -1,0 +1,54 @@
+{
+  "id": "syntext.lang-cpp",
+  "displayName": "C and C++ Language Basics",
+  "description": "Syntax highlighting, comments and brackets for C, C++.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "c",
+        "aliases": [
+          "C"
+        ],
+        "extensions": [
+          ".c",
+          ".h"
+        ],
+        "configuration": "./c.language-configuration.json"
+      },
+      {
+        "id": "cpp",
+        "aliases": [
+          "C++"
+        ],
+        "extensions": [
+          ".cpp",
+          ".cc",
+          ".cxx",
+          ".hpp",
+          ".hh",
+          ".hxx",
+          ".ino"
+        ],
+        "configuration": "./cpp.language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "c",
+        "scopeName": "source.c",
+        "path": "./syntaxes/c.tmLanguage.json"
+      },
+      {
+        "language": "cpp",
+        "scopeName": "source.cpp",
+        "path": "./syntaxes/cpp.tmLanguage.json"
+      },
+      {
+        "scopeName": "source.cpp.embedded.macro",
+        "path": "./syntaxes/cpp-macro.tmLanguage.json"
+      }
+    ]
+  }
+}

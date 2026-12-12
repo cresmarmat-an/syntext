@@ -1,0 +1,28 @@
+{
+  "id": "syntext.lang-rust",
+  "displayName": "Rust Language Basics",
+  "description": "Syntax highlighting, comments and brackets for Rust.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "rust",
+        "aliases": [
+          "Rust"
+        ],
+        "extensions": [
+          ".rs"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "rust",
+        "scopeName": "source.rust",
+        "path": "./syntaxes/rust.tmLanguage.json"
+      }
+    ]
+  }
+}

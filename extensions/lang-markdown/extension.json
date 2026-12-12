@@ -1,0 +1,30 @@
+{
+  "id": "syntext.lang-markdown",
+  "displayName": "Markdown Language Basics",
+  "description": "Syntax highlighting, comments and brackets for Markdown.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "markdown",
+        "aliases": [
+          "Markdown"
+        ],
+        "extensions": [
+          ".md",
+          ".markdown",
+          ".mdx"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "markdown",
+        "scopeName": "text.html.markdown",
+        "path": "./syntaxes/markdown.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "id": "syntext.lang-javascript",
+  "displayName": "JavaScript Language Basics",
+  "description": "Syntax highlighting, comments and brackets for JavaScript, JavaScript JSX.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "javascript",
+        "aliases": [
+          "JavaScript"
+        ],
+        "extensions": [
+          ".js",
+          ".mjs",
+          ".cjs"
+        ],
+        "firstLine": "^#!.*\\bnode",
+        "configuration": "./javascript.language-configuration.json"
+      },
+      {
+        "id": "javascriptreact",
+        "aliases": [
+          "JavaScript JSX"
+        ],
+        "extensions": [
+          ".jsx"
+        ],
+        "configuration": "./javascriptreact.language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "javascript",
+        "scopeName": "source.js",
+        "path": "./syntaxes/javascript.tmLanguage.json"
+      },
+      {
+        "language": "javascriptreact",
+        "scopeName": "source.js.jsx",
+        "path": "./syntaxes/jsx.tmLanguage.json"
+      }
+    ]
+  }
+}

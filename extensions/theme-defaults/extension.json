@@ -1,0 +1,23 @@
+{
+  "id": "syntext.theme-defaults",
+  "displayName": "Syntext Default Themes",
+  "description": "The Syntext Dark and Syntext Light color themes.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "themes": [
+      {
+        "id": "syntext-dark",
+        "label": "Syntext Dark",
+        "uiTheme": "dark",
+        "path": "./themes/syntext-dark.json"
+      },
+      {
+        "id": "syntext-light",
+        "label": "Syntext Light",
+        "uiTheme": "light",
+        "path": "./themes/syntext-light.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "syntext.lang-css",
+  "displayName": "CSS Language Basics",
+  "description": "Syntax highlighting, comments and brackets for CSS, SCSS.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "css",
+        "aliases": [
+          "CSS"
+        ],
+        "extensions": [
+          ".css"
+        ],
+        "configuration": "./css.language-configuration.json"
+      },
+      {
+        "id": "scss",
+        "aliases": [
+          "SCSS"
+        ],
+        "extensions": [
+          ".scss"
+        ],
+        "configuration": "./scss.language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "css",
+        "scopeName": "source.css",
+        "path": "./syntaxes/css.tmLanguage.json"
+      },
+      {
+        "language": "scss",
+        "scopeName": "source.css.scss",
+        "path": "./syntaxes/scss.tmLanguage.json"
+      }
+    ]
+  }
+}

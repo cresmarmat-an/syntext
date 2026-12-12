@@ -1,0 +1,28 @@
+{
+  "id": "syntext.lang-java",
+  "displayName": "Java Language Basics",
+  "description": "Syntax highlighting, comments and brackets for Java.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "contributes": {
+    "languages": [
+      {
+        "id": "java",
+        "aliases": [
+          "Java"
+        ],
+        "extensions": [
+          ".java"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "java",
+        "scopeName": "source.java",
+        "path": "./syntaxes/java.tmLanguage.json"
+      }
+    ]
+  }
+}
