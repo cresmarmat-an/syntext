@@ -137,6 +137,12 @@
     color: var(--text-0);
 }
 
+/* Panels use renderer "always", so they live in dockview's overlay, which is a plain block. */
+.syntext-dock .dv-render-overlay {
+    display: flex;
+    flex-direction: column;
+}
+
 .dock-content {
     flex: 1;
     min-height: 0;

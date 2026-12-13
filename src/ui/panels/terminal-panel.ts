@@ -121,21 +121,37 @@ export class TerminalPanel {
     private active: TerminalSession | null = null;
     private nextNumber = 1;
     private readonly resizeObserver: ResizeObserver;
+    private startWhenVisible = false;
 
     constructor(private readonly deps: TerminalDependencies) {
         const addButton = iconButton({ icon: icon("plus"), label: "New Terminal", onClick: () => void this.createSession() });
         this.element = h("div", { className: "terminal-panel panel-body" }, h("div", { className: "tab-row-bar" }, this.tabStrip, addButton), this.surfaces);
-        this.resizeObserver = new ResizeObserver(() => this.active?.fit());
+        this.resizeObserver = new ResizeObserver(() => {
+            if (this.startWhenVisible && this.surfaces.clientWidth > 0) {
+                this.startWhenVisible = false;
+                void this.createSession();
+                return;
+            }
+            this.active?.fit();
+        });
         this.resizeObserver.observe(this.surfaces);
     }
 
     // Called when the card becomes visible; starts the first shell on first use.
     onShow(): void {
-        if (this.sessions.length === 0) {
-            void this.createSession();
-        } else {
+        if (this.sessions.length > 0) {
             this.active?.fit();
+            return;
         }
+        /*
+            The dock is built while the welcome card hides it. Waiting until it is on screen
+            starts the first shell in the folder the user opened, at its real size.
+        */
+        if (this.surfaces.clientWidth === 0) {
+            this.startWhenVisible = true;
+            return;
+        }
+        void this.createSession();
     }
 
     focus(): void {

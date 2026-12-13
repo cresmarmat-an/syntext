@@ -445,6 +445,10 @@ export class DesktopShell implements Shell {
 
     private scheduleSave(): void {
         this.cancelSave();
+        // The proportional split dockview makes before the dock is on screen is not worth keeping.
+        if (this.sizesPending) {
+            return;
+        }
         this.saveTimer = setTimeout(() => {
             this.saveTimer = null;
             this.deps.settings.set("dockLayout", this.api.toJSON());

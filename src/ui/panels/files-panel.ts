@@ -31,6 +31,8 @@ export class FilesPanel {
             "explorer",
         );
         this.tabs.onDidSelect.on((tab) => this.update(tab));
+        // Picking a view by hand is a request to use it, so it takes the keyboard.
+        this.tabs.onDidClick.on((tab) => this.focusView(tab));
         const content = h("div", { className: "panel-views" }, ...Object.values(this.views));
         this.element = h("div", { className: "files-panel panel-body" }, showTabs ? this.tabs.element : null, content);
         this.update(this.tabs.selected);
@@ -43,9 +45,12 @@ export class FilesPanel {
     show(tab: FilesTab, focus: boolean): void {
         this.tabs.select(tab);
         this.update(tab);
-        if (!focus) {
-            return;
+        if (focus) {
+            this.focusView(tab);
         }
+    }
+
+    private focusView(tab: FilesTab): void {
         if (tab === "explorer") {
             this.explorer.focus();
         } else if (tab === "search") {

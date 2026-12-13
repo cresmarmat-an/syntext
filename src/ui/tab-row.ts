@@ -12,6 +12,8 @@ export interface TabSpec<K extends string> {
 export class TabRow<K extends string> {
     readonly element = h("div", { className: "tab-row", attrs: { role: "tablist" } });
     readonly onDidSelect = new Emitter<K>();
+    // Fires only for the user's own clicks, after the selection has changed.
+    readonly onDidClick = new Emitter<K>();
     private readonly buttons = new Map<K, HTMLButtonElement>();
     private current: K;
 
@@ -19,7 +21,10 @@ export class TabRow<K extends string> {
         this.current = initial;
         for (const tab of tabs) {
             const button = h("button", { className: "tab-pill", attrs: { type: "button", role: "tab" } }, icon(tab.icon), h("span", { text: tab.label }));
-            button.addEventListener("click", () => this.select(tab.id));
+            button.addEventListener("click", () => {
+                this.select(tab.id);
+                this.onDidClick.emit(tab.id);
+            });
             this.buttons.set(tab.id, button);
             this.element.append(button);
         }
