@@ -16,6 +16,8 @@ export interface TerminalDependencies {
 
 const TERMINAL_FONT_SIZE = 12.5;
 const SCROLLBACK_LINES = 5_000;
+// How many frames focus waits for the dock to show a hidden terminal card.
+const FOCUS_RETRY_FRAMES = 10;
 
 // One shell: an xterm.js view connected to a pseudo terminal in the Rust backend.
 class TerminalSession {
@@ -122,6 +124,8 @@ export class TerminalPanel {
     private nextNumber = 1;
     private readonly resizeObserver: ResizeObserver;
     private startWhenVisible = false;
+    // Set when focus is asked for before the shell is on screen, as when the card is first shown.
+    private focusWhenReady = false;
 
     constructor(private readonly deps: TerminalDependencies) {
         const addButton = iconButton({ icon: icon("plus"), label: "New Terminal", onClick: () => void this.createSession() });
@@ -129,10 +133,11 @@ export class TerminalPanel {
         this.resizeObserver = new ResizeObserver(() => {
             if (this.startWhenVisible && this.surfaces.clientWidth > 0) {
                 this.startWhenVisible = false;
-                void this.createSession();
+                void this.createSession(false);
                 return;
             }
             this.active?.fit();
+            this.takePendingFocus();
         });
         this.resizeObserver.observe(this.surfaces);
     }
@@ -141,6 +146,7 @@ export class TerminalPanel {
     onShow(): void {
         if (this.sessions.length > 0) {
             this.active?.fit();
+            this.takePendingFocus();
             return;
         }
         /*
@@ -151,14 +157,21 @@ export class TerminalPanel {
             this.startWhenVisible = true;
             return;
         }
-        void this.createSession();
+        void this.createSession(false);
     }
 
     focus(): void {
-        this.active?.focus();
+        this.focusWhenReady = true;
+        this.takePendingFocus();
     }
 
-    async createSession(): Promise<void> {
+    /*
+        The first shell starts by itself when the card appears and leaves focus where it is,
+        so the editor keeps the keyboard; a shell the user adds takes focus.
+    */
+    async createSession(focus = true): Promise<void> {
+        const takeFocus = focus || this.focusWhenReady;
+        this.focusWhenReady = false;
         const label = String(this.nextNumber++);
         const session: TerminalSession = new TerminalSession(
             label,
@@ -169,9 +182,11 @@ export class TerminalPanel {
         this.sessions.push(session);
         this.tabStrip.append(session.tab);
         this.surfaces.append(session.element);
-        this.activate(session);
+        this.activate(session, takeFocus);
         await session.start();
-        session.focus();
+        if (takeFocus) {
+            session.focus();
+        }
     }
 
     refreshTheme(): void {
@@ -189,7 +204,29 @@ export class TerminalPanel {
         this.sessions.length = 0;
     }
 
-    private activate(session: TerminalSession): void {
+    /*
+        The dock shows a card a frame after adding it, and a hidden shell cannot take the
+        keyboard, so focus is retried each frame until the shell is on screen.
+    */
+    private isOnScreen(): boolean {
+        return this.surfaces.isConnected && this.surfaces.clientWidth > 0 && getComputedStyle(this.surfaces).visibility !== "hidden";
+    }
+
+    private takePendingFocus(framesLeft = FOCUS_RETRY_FRAMES): void {
+        if (!this.focusWhenReady || this.active === null) {
+            return;
+        }
+        if (this.isOnScreen()) {
+            this.focusWhenReady = false;
+            this.active.focus();
+            return;
+        }
+        if (framesLeft > 0) {
+            requestAnimationFrame(() => this.takePendingFocus(framesLeft - 1));
+        }
+    }
+
+    private activate(session: TerminalSession, focus = true): void {
         this.active = session;
         for (const candidate of this.sessions) {
             const isActive = candidate === session;
@@ -198,7 +235,9 @@ export class TerminalPanel {
             candidate.tab.setAttribute("aria-selected", String(isActive));
         }
         session.fit();
-        session.focus();
+        if (focus) {
+            session.focus();
+        }
     }
 
     private closeSession(session: TerminalSession): void {

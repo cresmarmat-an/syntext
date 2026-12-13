@@ -9,10 +9,31 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+### Added
+
+- Syntext reopens the folder you last worked in, with the files you had open and the same
+  file in front.
+- Open File (desktop) opens a single file. A file outside the open folder opens its folder
+  first. The welcome screen has an Open File button too.
+- Open Recent Folder lists the folders you opened before.
+- An empty editor shows quick actions with their shortcuts: Go to File, New File, Open File,
+  Search in Files and Show All Commands.
+- The status bar is clickable: the folder name opens a recent folder, Ln and Col goes to a
+  line, the language name changes the language, and Unsaved saves the file.
+
 ### Changed
 
+- The Windows installer, its uninstaller and its sidebar picture use the Syntext logo in
+  place of the default installer icon.
+- The Android launcher icon has the logo on its own dark background, so round and squircle
+  icon shapes no longer crop it, and Android's themed icons get a monochrome version.
 - The title bar's panel buttons no longer have an underline. An open panel's button keeps
   its tinted background and accent-colored icon.
+
+### Fixed
+
+- The first terminal no longer takes the keyboard from the editor when Syntext starts.
+- Showing the terminal again with Ctrl+` puts the keyboard in the terminal.
 
 ## [0.1.0] - 2026-12-13
 

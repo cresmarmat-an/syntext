@@ -19,6 +19,8 @@ export interface EditorGroupHost {
     fileIcon(path: string, languageId: string): Element;
     confirmClose(session: DocumentSession): Promise<CloseDecision>;
     reportError(message: string, error: unknown): void;
+    // Clickable first steps for a group with no open file; null shows a plain hint instead.
+    createStartActions(): { element: HTMLElement; dispose(): void } | null;
 }
 
 export interface OpenOptions {
@@ -70,6 +72,7 @@ export class EditorGroup {
     readonly view: EditorView;
     private readonly tabStrip: HTMLElement;
     private readonly emptyState: HTMLElement;
+    private readonly startActions: { element: HTMLElement; dispose(): void } | null;
     private tabs: EditorTab[] = [];
     private active: EditorTab | null = null;
 
@@ -90,11 +93,12 @@ export class EditorGroup {
             }
         });
         this.tabStrip.addEventListener("drop", (event) => this.handleTabDrop(event));
+        this.startActions = host.createStartActions();
         this.emptyState = h(
             "div",
             { className: "editor-empty" },
             logoMark("logo-mark editor-empty-mark"),
-            h("div", { className: "editor-empty-text", text: "Open a file from the Files panel or Quick Open" }),
+            this.startActions?.element ?? h("div", { className: "editor-empty-text", text: "Open a file from the Files panel or Quick Open" }),
         );
         const viewHost = h("div", { className: "editor-host" });
         this.element = h("section", { className: "editor-group" }, this.tabStrip, viewHost, this.emptyState);
@@ -181,6 +185,7 @@ export class EditorGroup {
         }
         this.tabs = [];
         this.active = null;
+        this.startActions?.dispose();
         this.view.destroy();
     }
 

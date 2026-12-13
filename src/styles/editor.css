@@ -205,6 +205,38 @@
     line-height: 1.8;
 }
 
+/* An empty group's first steps: a short list of commands with their keys. */
+.start-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: min(280px, 90%);
+}
+
+.start-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-small);
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--font-size-small);
+    text-align: left;
+}
+
+.start-action:hover {
+    background: var(--hover);
+    color: var(--text-0);
+}
+
+.start-action kbd {
+    color: var(--text-2);
+}
+
 /* CodeMirror */
 
 .editor-host .cm-editor {

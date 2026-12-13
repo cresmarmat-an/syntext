@@ -158,9 +158,13 @@
     font: inherit;
 }
 
-.status-button:hover {
+.status-button:hover:enabled {
     background: var(--hover);
     color: var(--text-0);
+}
+
+.status-button:disabled {
+    cursor: default;
 }
 
 .save-state {
@@ -236,9 +240,14 @@
     flex: 1;
 }
 
-.welcome-hint {
+.shortcut-keys {
     display: inline-flex;
     gap: 3px;
+}
+
+.welcome-open-file {
+    margin-top: 10px;
+    color: var(--text-1);
 }
 
 .welcome-recent {

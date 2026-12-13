@@ -24,6 +24,7 @@ import { ExtensionsPanel } from "../ui/panels/extensions-panel";
 import { FilesPanel } from "../ui/panels/files-panel";
 import { TerminalPanel } from "../ui/panels/terminal-panel";
 import { QuickInput } from "../ui/quick-input";
+import { StartActions } from "../ui/start-actions";
 import { Statusbar } from "../ui/statusbar";
 import { Titlebar } from "../ui/titlebar";
 import { Toasts, type ToastKind } from "../ui/toast";
@@ -34,6 +35,7 @@ import type { DocumentSession } from "../workspace/document-session";
 import { WorkspaceService } from "../workspace/workspace-service";
 import { CommandRegistry } from "./command-registry";
 import { registerBuiltinCommands, registerExtensionCommands, type CommandContext } from "./commands";
+import { OpenFilesTracker } from "./open-files-tracker";
 import { QuickOpen } from "./quick-open";
 import { Settings } from "./settings";
 import { ThemeService } from "./theme-service";
@@ -97,7 +99,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
         }
     });
 
-    buildWorkbench(root, { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, reportError }, isMac);
+    const workbench = buildWorkbench(root, { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, reportError }, isMac);
 
     try {
         await extensions.loadInstalled();
@@ -105,9 +107,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
         reportError("Installed extensions could not be loaded.", error);
     }
     await themes.applyAll();
+    // Languages come from extensions, so the last session's files reopen once those are loaded.
+    await workbench.reopenLastFolder();
 }
 
-function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): void {
+interface Workbench {
+    // Opens the most recent folder and its files, or stays on the welcome screen if it is gone.
+    reopenLastFolder(): Promise<void>;
+}
+
+function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): Workbench {
     const { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, reportError } = services;
     const definitions = { documents, symbols, extensions, workspace: backend.workspace };
 
@@ -118,6 +127,8 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         fileIcon: (path, languageId) => icons.fileIcon(path, languageId),
         confirmClose: (session) => confirmClose(session),
         reportError,
+        // Phones have no keyboard shortcuts to teach, so their empty editor keeps the plain hint.
+        createStartActions: () => (platform.mobile ? null : new StartActions(commands)),
     };
     const editors = new EditorArea(editorHost, documents);
     workspace.onDidMoveEntry.on(({ from, to }) => documents.followMove(from, to));
@@ -158,21 +169,43 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         ? new MobileShell({ editors, files, extensions: extensionsPanel, statusbar: statusbar.element })
         : new DesktopShell({ editors, settings, files, terminal, extensions: extensionsPanel, reportError });
 
-    const openFolder = async (path: string): Promise<void> => {
+    const openFiles = new OpenFilesTracker({ settings, workspace, documents, editors });
+    // Switching folders closes the current files (asking about unsaved ones) and reopens the new folder's.
+    const openFolder = async (path: string, reportFailure = true): Promise<void> => {
         if (workspace.root === path) {
             return;
         }
-        if (!(await editors.closeAllEditors())) {
-            return;
-        }
-        try {
-            await workspace.open(path);
-        } catch (error: unknown) {
-            reportError(`Could not open ${basename(path)}.`, error);
-        }
+        await openFiles.whilePaused(async () => {
+            if (!(await editors.closeAllEditors())) {
+                return;
+            }
+            try {
+                await workspace.open(path);
+            } catch (error: unknown) {
+                if (reportFailure) {
+                    reportError(`Could not open ${basename(path)}.`, error);
+                } else {
+                    console.warn(`Could not reopen ${path}:`, error);
+                }
+                return;
+            }
+            await openFiles.restore();
+        });
     };
 
-    const quickOpen = new QuickOpen({ input: quickInput, commands, workspace, editors, documents, symbols, extensions, themes, icons });
+    const quickOpen = new QuickOpen({
+        input: quickInput,
+        commands,
+        workspace,
+        editors,
+        documents,
+        symbols,
+        extensions,
+        themes,
+        icons,
+        recentFolders: () => settings.get("recentFolders"),
+        openFolder: (path) => openFolder(path),
+    });
     const context: CommandContext = { commands, settings, workspace, documents, editors, extensions, quickOpen, shell, files, definitions, openFolder, notify };
     registerBuiltinCommands(context);
 
@@ -215,7 +248,19 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         }
     });
 
-    backend.window.onCloseRequested(async () => confirmQuit(documents, reportError));
+    backend.window.onCloseRequested(async () => {
+        openFiles.flush();
+        return confirmQuit(documents, reportError);
+    });
+
+    return {
+        reopenLastFolder: async () => {
+            const last = settings.get("recentFolders")[0];
+            if (last !== undefined && workspace.root === null) {
+                await openFolder(last, false);
+            }
+        },
+    };
 }
 
 async function confirmClose(session: DocumentSession): Promise<"save" | "discard" | "cancel"> {

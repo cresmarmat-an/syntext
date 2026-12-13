@@ -5,6 +5,7 @@ import type { Settings } from "../app/settings";
 import { h, iconButton } from "./dom";
 import { icon } from "./icons";
 import { logoMark } from "./logo";
+import { shortcutKeys } from "./start-actions";
 
 export interface WelcomeDependencies {
     settings: Settings;
@@ -28,6 +29,9 @@ export class WelcomeView {
         const primary = h("button", { className: "primary-button", attrs: { type: "button" } }, icon("folderOpen"), h("span", { text: deps.mobile ? "Open Syntext Folder" : "Open Folder" }));
         primary.addEventListener("click", () => deps.commands.execute(deps.mobile ? "file.openDefaultFolder" : "file.openFolder"));
         const shortcut = deps.commands.shortcutFor("file.openFolder");
+        // A single file opens together with its folder; phones have no file picker.
+        const openFile = deps.commands.has("file.openFile") ? h("button", { className: "chip-button welcome-open-file", attrs: { type: "button" } }, icon("file"), h("span", { text: "Open File" })) : null;
+        openFile?.addEventListener("click", () => deps.commands.execute("file.openFile"));
 
         this.recentSection = h("div", { className: "welcome-recent" }, h("div", { className: "welcome-section-title", text: "Recent folders" }), this.recentList);
         const card = h(
@@ -35,8 +39,9 @@ export class WelcomeView {
             { className: "welcome-card" },
             h("div", { className: "welcome-logo" }, logoMark()),
             h("h1", { className: "welcome-title", text: "Syntext" }),
-            h("p", { className: "welcome-subtitle", text: deps.mobile ? "Your projects live in the Syntext folder on this device." : "Open a folder to start editing." }),
-            h("div", { className: "welcome-actions" }, primary, shortcut === null || deps.mobile ? null : h("span", { className: "welcome-hint" }, ...shortcut.split("+").map((key) => h("kbd", { text: key })))),
+            h("p", { className: "welcome-subtitle", text: deps.mobile ? "Your projects live in the Syntext folder on this device." : openFile === null ? "Open a folder to start editing." : "Open a folder or a file to start editing." }),
+            h("div", { className: "welcome-actions" }, primary, shortcut === null || deps.mobile ? null : shortcutKeys(shortcut)),
+            openFile,
             this.recentSection,
         );
         this.element = h("div", { className: "welcome" }, card);

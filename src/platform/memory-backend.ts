@@ -94,6 +94,8 @@ function createMemoryWorkspace(): WorkspaceBackend {
         defaultWorkspace: async () => ROOT,
         openWorkspace: async () => ROOT,
         pickFolder: async () => ROOT,
+        canPickFiles: false,
+        pickFile: async () => null,
         readDir: async (path) => childrenOf(path),
         readFile: async (path) => requireFile(path),
         writeFile: async (path, contents) => {

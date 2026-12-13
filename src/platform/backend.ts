@@ -33,6 +33,10 @@ export interface WorkspaceBackend {
     // Validates the folder and makes it the root every other call is confined to.
     openWorkspace(path: string): Promise<string>;
     pickFolder(): Promise<string | null>;
+    // False where no file picker can return a readable path (phones, the browser preview).
+    readonly canPickFiles: boolean;
+    // Native file picker starting in `startFolder`. Null when cancelled or unavailable.
+    pickFile(startFolder: string | null): Promise<string | null>;
     readDir(path: string): Promise<DirEntry[]>;
     readFile(path: string): Promise<string>;
     writeFile(path: string, contents: string): Promise<void>;

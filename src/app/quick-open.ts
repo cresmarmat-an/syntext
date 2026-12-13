@@ -25,6 +25,8 @@ export interface QuickOpenDependencies {
     extensions: ExtensionService;
     themes: ThemeService;
     icons: FileIconProvider;
+    recentFolders(): readonly string[];
+    openFolder(path: string): Promise<void>;
 }
 
 // Typing one of these first switches Quick Open to another mode, as in the command palette.
@@ -64,6 +66,16 @@ export class QuickOpen {
             run: () => this.deps.themes.selectIconTheme(contribution.id),
         }));
         this.pick("Select file icon theme", [none, ...themes]);
+    }
+
+    // Recent folders other than the open one, most recent first.
+    pickRecentFolder(): void {
+        const current = this.deps.workspace.root;
+        const folders = this.deps.recentFolders().filter((folder) => folder !== current);
+        this.pick(
+            folders.length === 0 ? "No other recent folders" : "Select a folder to open",
+            folders.map((folder) => ({ label: basename(folder), description: dirname(folder), icon: icon("folder"), run: () => this.deps.openFolder(folder) })),
+        );
     }
 
     pickLanguage(): void {

@@ -35,6 +35,15 @@ function createWorkspaceBackend(platform: PlatformInfo): WorkspaceBackend {
             const selected = await open({ directory: true, multiple: false, recursive: true, title: "Open Folder" });
             return typeof selected === "string" ? selected : null;
         },
+        canPickFiles: !platform.mobile,
+        pickFile: async (startFolder) => {
+            // Android's picker returns content URIs, which the file commands cannot read.
+            if (platform.mobile) {
+                return null;
+            }
+            const selected = await open({ directory: false, multiple: false, title: "Open File", ...(startFolder === null ? {} : { defaultPath: startFolder }) });
+            return typeof selected === "string" ? selected : null;
+        },
         readDir: (path) => invoke<DirEntry[]>("fs_read_dir", { path }),
         readFile: (path) => invoke<string>("fs_read_file", { path }),
         writeFile: (path, contents) => invoke<void>("fs_write_file", { path, contents }),

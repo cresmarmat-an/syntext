@@ -60,6 +60,14 @@ export class WorkspaceService {
         return this.backend.pickFolder();
     }
 
+    get canPickFiles(): boolean {
+        return this.backend.canPickFiles;
+    }
+
+    pickFile(): Promise<string | null> {
+        return this.backend.pickFile(this.currentRoot);
+    }
+
     defaultFolder(): Promise<string | null> {
         return this.backend.defaultWorkspace();
     }

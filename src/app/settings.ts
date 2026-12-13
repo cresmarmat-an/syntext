@@ -1,9 +1,12 @@
 import { Emitter } from "../core/emitter";
+import { parseOpenFiles, rememberOpenFiles, type OpenFilesByFolder, type OpenFilesRecord } from "../workspace/open-files";
 
 export interface SettingsData {
     themeId: string;
     iconThemeId: string | null;
     recentFolders: string[];
+    // The files that were open in each recent folder, reopened when the folder is opened again.
+    openFiles: OpenFilesByFolder;
     wordWrap: boolean;
     fontSize: number;
     // Serialized dock layout from the desktop shell; null means the default layout.
@@ -22,6 +25,7 @@ const DEFAULTS: SettingsData = {
     themeId: DEFAULT_THEME_ID,
     iconThemeId: null,
     recentFolders: [],
+    openFiles: {},
     wordWrap: false,
     fontSize: DEFAULT_FONT_SIZE,
     dockLayout: null,
@@ -58,10 +62,17 @@ export class Settings {
     }
 
     removeRecentFolder(path: string): void {
-        this.set(
-            "recentFolders",
-            this.data.recentFolders.filter((entry) => entry !== path),
-        );
+        const recent = this.data.recentFolders.filter((entry) => entry !== path);
+        this.set("recentFolders", recent);
+        if (Object.hasOwn(this.data.openFiles, path)) {
+            // The folder has left the recent list, so its record is pruned with the rest.
+            this.set("openFiles", rememberOpenFiles(this.data.openFiles, path, { paths: [], active: null }, recent));
+        }
+    }
+
+    // Only folders in the recent list keep a record, so open the folder before remembering.
+    rememberOpenFiles(folder: string, record: OpenFilesRecord): void {
+        this.set("openFiles", rememberOpenFiles(this.data.openFiles, folder, record, this.data.recentFolders));
     }
 }
 
@@ -82,6 +93,7 @@ function readSettings(storage: Storage): SettingsData {
         themeId: typeof stored["themeId"] === "string" ? stored["themeId"] : DEFAULTS.themeId,
         iconThemeId: typeof stored["iconThemeId"] === "string" ? stored["iconThemeId"] : null,
         recentFolders: stringList(stored["recentFolders"]).slice(0, MAX_RECENT_FOLDERS),
+        openFiles: parseOpenFiles(stored["openFiles"]),
         wordWrap: stored["wordWrap"] === true,
         fontSize: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, fontSize)),
         dockLayout: stored["dockLayout"] ?? null,

@@ -26,22 +26,24 @@ const INDENT_LABEL = "Spaces: 4";
 // The thin bar under the editor: folder, cursor position, file size, language and save state.
 export class Statusbar {
     readonly element: HTMLElement;
-    private readonly folder = h("span", { className: "status-item folder" });
-    private readonly position = h("span", { className: "status-item" });
+    private readonly folder = statusButton("folder");
+    private readonly position = statusButton();
     private readonly lines = h("span", { className: "status-item" });
     private readonly size = h("span", { className: "status-item" });
     private readonly indent = h("span", { className: "status-item", text: INDENT_LABEL });
     private readonly lineEnding = h("span", { className: "status-item" });
-    private readonly language = h("button", { className: "status-item status-button", attrs: { type: "button" } });
-    private readonly saveState = h("span", { className: "status-item save-state" });
+    private readonly language = statusButton();
+    private readonly saveState = statusButton("save-state");
     private readonly disposables = new DisposableStore();
     private sessionListeners = new DisposableStore();
     private sizeTimer: ReturnType<typeof setTimeout> | null = null;
     private session: DocumentSession | null = null;
 
     constructor(private readonly deps: StatusbarDependencies) {
-        this.language.title = "Change Language Mode";
-        this.language.addEventListener("click", () => deps.commands.execute("editor.changeLanguage"));
+        this.bindCommand(this.folder, "file.openRecentFolder", "Open Recent Folder");
+        this.bindCommand(this.position, "navigate.goToLine", "Go to Line");
+        this.bindCommand(this.language, "editor.changeLanguage", "Change Language Mode");
+        this.bindCommand(this.saveState, "file.save", "Save");
         const left = h("div", { className: "status-section" }, deps.compact ? null : this.folder, this.position, deps.compact ? null : this.lines, deps.compact ? null : this.size);
         const right = h("div", { className: "status-section right" }, deps.compact ? null : this.indent, deps.compact ? null : this.lineEnding, this.language, this.saveState);
         this.element = h("footer", { className: `statusbar${deps.compact ? " compact" : ""}` }, left, right);
@@ -59,10 +61,21 @@ export class Statusbar {
         this.cancelSizeUpdate();
     }
 
+    // Shortcuts are looked up on hover, since commands register after the bar is built.
+    private bindCommand(button: HTMLButtonElement, command: string, label: string): void {
+        button.addEventListener("click", () => this.deps.commands.execute(command));
+        button.addEventListener("pointerenter", () => {
+            const shortcut = this.deps.commands.shortcutFor(command);
+            const action = shortcut === null ? label : `${label} (${shortcut})`;
+            const detail = button.dataset["detail"];
+            button.title = detail === undefined || detail === "" ? action : `${detail}\n${action}`;
+        });
+    }
+
     private renderFolder(): void {
         const root = this.deps.workspace.root;
         this.folder.replaceChildren(icon("folder"), h("span", { text: root === null ? "No folder" : basename(root) }));
-        this.folder.title = root ?? "";
+        this.folder.dataset["detail"] = root ?? "";
     }
 
     private track(session: DocumentSession | null): void {
@@ -109,6 +122,8 @@ export class Statusbar {
         const dirty = this.session?.isDirty ?? false;
         this.saveState.replaceChildren(icon(dirty ? "circle" : "check"), h("span", { text: dirty ? "Unsaved" : "Saved" }));
         this.saveState.classList.toggle("dirty", dirty);
+        // Saving a saved file does nothing, so only an unsaved one reads as clickable.
+        this.saveState.disabled = !dirty;
     }
 
     private scheduleSizeUpdate(): void {
@@ -134,4 +149,8 @@ export class Statusbar {
         const breakBytes = (session.doc.lines - 1) * session.lineEnding.length;
         this.size.textContent = formatBytes(textBytes + breakBytes);
     }
+}
+
+function statusButton(extraClass = ""): HTMLButtonElement {
+    return h("button", { className: `status-item status-button ${extraClass}`.trim(), attrs: { type: "button" } });
 }

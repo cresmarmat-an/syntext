@@ -1,5 +1,5 @@
 import { DisposableStore } from "../core/emitter";
-import { validateEntryName } from "../core/paths";
+import { basename, dirname, isSameOrInside, joinPath, validateEntryName } from "../core/paths";
 import type { EditorArea } from "../editor/editor-area";
 import { findDefinition, type DefinitionSources } from "../editor/definition-finder";
 import { openLocation } from "../editor/navigation";
@@ -48,6 +48,7 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "file.saveAll", title: "Save All", category: "File", keybinding: "mod+alt+s", run: () => context.documents.saveAll() },
         { id: "file.newFile", title: "New File", category: "File", keybinding: "mod+n", run: () => newFile(context) },
         { id: "file.openFolder", title: "Open Folder", category: "File", keybinding: "mod+o", run: () => pickAndOpenFolder(context) },
+        { id: "file.openRecentFolder", title: "Open Recent Folder", category: "File", run: () => quickOpen.pickRecentFolder() },
         { id: "file.openDefaultFolder", title: "Open Syntext Folder", category: "File", run: () => openDefaultFolder(context) },
         { id: "editor.close", title: "Close Editor", category: "View", keybinding: "mod+w", run: () => editors.closeActiveEditor() },
         { id: "view.showExplorer", title: "Show Explorer", category: "View", keybinding: "mod+shift+e", run: () => shell.showFilesTab("explorer", true) },
@@ -63,6 +64,9 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "editor.changeLanguage", title: "Change Language Mode", category: "Editor", run: () => quickOpen.pickLanguage() },
         { id: "view.resetLayout", title: "Reset Panel Layout", category: "View", run: () => shell.resetLayout() },
     ];
+    if (context.workspace.canPickFiles) {
+        definitions.push({ id: "file.openFile", title: "Open File", category: "File", run: () => pickAndOpenFile(context) });
+    }
     if (shell.availablePanels.includes("terminal")) {
         definitions.push({ id: "view.toggleTerminal", title: "Toggle Terminal", category: "View", keybinding: "ctrl+`", run: () => shell.togglePanel("terminal") });
     }
@@ -145,6 +149,28 @@ async function pickAndOpenFolder(context: CommandContext): Promise<void> {
     const path = await context.workspace.pickFolder();
     if (path !== null) {
         await context.openFolder(path);
+    }
+}
+
+/*
+    A file inside the open folder opens as a tab. Any other file opens with its own folder,
+    since file access is limited to the open folder.
+*/
+async function pickAndOpenFile(context: CommandContext): Promise<void> {
+    const path = await context.workspace.pickFile();
+    if (path === null) {
+        return;
+    }
+    const root = context.workspace.root;
+    if (root !== null && isSameOrInside(root, path)) {
+        await context.editors.openFile(path);
+        return;
+    }
+    await context.openFolder(dirname(path));
+    // The opened root is the folder's resolved path, which can differ from the picked one (links).
+    const opened = context.workspace.root;
+    if (opened !== null && opened !== root) {
+        await context.editors.openFile(joinPath(opened, basename(path)));
     }
 }
 
