@@ -59,6 +59,8 @@ export class ExtensionService {
     private loadErrors: ExtensionLoadError[] = [];
 
     readonly onDidChange = new Emitter<void>();
+    // A contributed file that failed to load and was skipped, as a sentence for the user.
+    readonly onDidSkipFile = new Emitter<string>();
 
     constructor(
         private readonly backend: ExtensionBackend,
@@ -225,7 +227,7 @@ export class ExtensionService {
         try {
             return parseLanguageConfiguration(await pkg.readFile(resolvePackagePath("", source.path)));
         } catch (error: unknown) {
-            console.warn(`Ignoring language configuration of ${languageId}:`, error);
+            this.onDidSkipFile.emit(`Skipped the language configuration for ${languageId}: ${errorMessage(error)}`);
             return EMPTY_LANGUAGE_CONFIGURATION;
         }
     }
@@ -240,7 +242,7 @@ export class ExtensionService {
                 try {
                     definitions.push(...parseSnippetFile(await pkg.readFile(resolvePackagePath("", contribution.path))));
                 } catch (error: unknown) {
-                    console.warn(`Ignoring snippets from ${pkg.manifest.id}:`, error);
+                    this.onDidSkipFile.emit(`Skipped snippets from ${pkg.manifest.id}: ${errorMessage(error)}`);
                 }
             }
         }

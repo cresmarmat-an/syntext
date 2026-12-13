@@ -378,8 +378,17 @@ export class DesktopShell implements Shell {
         if (saved === null || typeof saved !== "object") {
             return false;
         }
+        const layout = saved as SerializedDockview;
         try {
-            this.api.fromJSON(saved as SerializedDockview);
+            /*
+                Restoring lays panels out at the dock's current size. While the dock is hidden that
+                size is zero, which squashes every panel and loses the saved proportions, so the
+                dock is first given the size it was saved at; dockview scales it once on screen.
+            */
+            if (this.element.clientWidth === 0 && layout.grid.width > 0 && layout.grid.height > 0) {
+                this.api.layout(layout.grid.width, layout.grid.height, true);
+            }
+            this.api.fromJSON(layout);
         } catch (error: unknown) {
             this.deps.reportError("The saved panel layout could not be restored, so the default layout is used.", error);
             this.detaching = true;

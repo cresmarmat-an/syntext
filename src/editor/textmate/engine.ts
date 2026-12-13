@@ -41,6 +41,8 @@ export class TextMateEngine {
 
     // Fired after the theme or the grammar set changed; cached tokens are stale.
     readonly onDidReset = new Emitter<void>();
+    // Fired once per scope when a grammar file cannot be read or compiled.
+    readonly onDidFailToLoad = new Emitter<{ scopeName: string; error: unknown }>();
 
     private constructor(
         private readonly onigLib: Promise<IOnigLib>,
@@ -68,7 +70,7 @@ export class TextMateEngine {
             return cached;
         }
         const loading = this.registry.loadGrammar(scopeName).catch((error: unknown) => {
-            console.warn(`Could not load grammar ${scopeName}:`, error);
+            this.onDidFailToLoad.emit({ scopeName, error });
             return null;
         });
         this.grammars.set(scopeName, loading);

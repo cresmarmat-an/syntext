@@ -76,6 +76,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
         injectionsFor: (scopeName) => extensions.languages.injectionsFor(scopeName),
     };
     const engine = TextMateEngine.create(() => fetch(onigWasmUrl), grammars);
+    engine.onDidFailToLoad.on(({ scopeName, error }) => notify(`Could not load grammar ${scopeName}: ${errorMessage(error)}`, "warning"));
+    extensions.onDidSkipFile.on((message) => notify(message, "warning"));
     // Grammars may have been added or removed, so compiled grammars are dropped.
     extensions.onDidChange.on(() => engine.setProvider(grammars));
     const icons = new FileIconProvider();
