@@ -34,6 +34,8 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 - The first terminal no longer takes the keyboard from the editor when Syntext starts.
 - Showing the terminal again with Ctrl+` puts the keyboard in the terminal.
+- Side panels no longer get a little narrower each time Syntext starts. Panel sizes now come
+  back exactly as you left them.
 
 ## [0.1.0] - 2026-12-13
 

@@ -10,6 +10,7 @@ import { icon, type IconName } from "../ui/icons";
 import type { ExtensionsPanel } from "../ui/panels/extensions-panel";
 import type { FilesPanel, FilesTab } from "../ui/panels/files-panel";
 import type { TerminalPanel } from "../ui/panels/terminal-panel";
+import { layoutForRestore } from "./dock-layout";
 import type { PanelKind, Shell } from "./shell";
 
 export interface DesktopShellDependencies {
@@ -483,7 +484,7 @@ export class DesktopShell implements Shell {
             if (this.element.clientWidth === 0 && layout.grid.width > 0 && layout.grid.height > 0) {
                 this.api.layout(layout.grid.width, layout.grid.height, true);
             }
-            this.api.fromJSON(layout);
+            this.api.fromJSON(layoutForRestore(layout, DOCK_GAP_PX));
         } catch (error: unknown) {
             this.deps.reportError("The saved panel layout could not be restored, so the default layout is used.", error);
             this.detaching = true;
