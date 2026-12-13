@@ -1,17 +1,31 @@
-<p align="center"><img src="assets/brand/logo-light.png" alt="Syntext" width="96"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-light.png">
+    <img src="assets/brand/logo-dark.png" alt="Syntext logo" width="112">
+  </picture>
+</p>
 
-# Syntext
+<h1 align="center">Syntext</h1>
 
-Syntext is a code editor for Linux, Windows and Android, built from one codebase. It has a
-frameless desktop window with dockable panels, and a phone layout that turns the same panels
-into tabs and bottom sheets.
+<p align="center">
+  <a href="https://github.com/cresmarmat-an/syntext/actions/workflows/ci.yml"><img src="https://github.com/cresmarmat-an/syntext/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/cresmarmat-an/syntext/actions/workflows/release.yml"><img src="https://github.com/cresmarmat-an/syntext/actions/workflows/release.yml/badge.svg" alt="Release status"></a>
+  <a href="https://github.com/cresmarmat-an/syntext/releases/latest"><img src="https://img.shields.io/github/v/release/cresmarmat-an/syntext?display_name=tag&sort=semver" alt="Latest release"></a>
+</p>
+
+Syntext is a code editor for Linux, Windows and Android, built from one codebase. On the
+desktop it runs in a frameless window with panels you can drag and dock anywhere; on a phone
+the same panels become tabs and bottom sheets, so the editor works the same way on both. It
+opens a folder and gives you fast syntax highlighting, search across your project, quick
+navigation and a built-in terminal, and you can teach it new languages, themes and commands
+with extensions you write yourself.
 
 ## Features
 
 - **Editing:** TextMate syntax highlighting for 24 languages, multiple cursors, bracket
   matching, auto-closing pairs, comment toggling, snippets and word-based completion.
-- **Files:** a workspace explorer where you can create files and folders, editor tabs with unsaved
-  markers, split editors, and Go to File (Ctrl+P).
+- **Files:** a workspace explorer where you can create files and folders, editor tabs with
+  unsaved markers, split editors, and Go to File (Ctrl+P).
 - **Search:** find and replace in the current file, with regular expressions, and search and
   replace across the workspace, which respects `.gitignore`.
 - **Navigation:** Go to Line, Go to Symbol, back and forward history, breadcrumbs, and Go
@@ -24,32 +38,6 @@ into tabs and bottom sheets.
   extensions you write yourself. See [Writing Syntext extensions](docs/extensions.md).
 
 Open the command palette with Ctrl+Shift+P or F1 to see every command and its shortcut.
-
-## Stack
-
-| Part | Built with |
-| --- | --- |
-| App shell | [Tauri 2](https://tauri.app) (Rust) |
-| Frontend | TypeScript, [Vite](https://vite.dev) |
-| Editor | [CodeMirror 6](https://codemirror.net) with [vscode-textmate](https://github.com/microsoft/vscode-textmate) and Oniguruma for highlighting |
-| Docking | [dockview](https://dockview.dev) |
-| Terminal | [xterm.js](https://xtermjs.org) on the frontend, [portable-pty](https://crates.io/crates/portable-pty) in Rust |
-| Native file work | Rust: workspace confinement, gitignore-aware search, extension installs |
-
-## Layout of the repository
-
-| Path | Contents |
-| --- | --- |
-| `src/core` | Platform-free logic: text model helpers, keybindings, snippet syntax |
-| `src/editor` | CodeMirror setup, TextMate highlighting, symbols |
-| `src/extensions` | Extension manifest parsing, registry, themes, the script sandbox |
-| `src/shell`, `src/ui` | The desktop and phone shells, panels and controls |
-| `src/workspace`, `src/app` | Open documents, workspace state, commands and settings |
-| `src/platform` | The bridge to the Rust backend, and an in-memory backend for tests |
-| `src-tauri/src` | Rust commands: files, workspace search, terminal, extension store |
-| `extensions` | Built-in extensions, in the same format users write |
-| `examples/extensions` | A complete example extension |
-| `docs` | Documentation |
 
 ## Building
 
@@ -85,6 +73,41 @@ npm test                                   # frontend tests (Vitest)
 cd src-tauri && cargo test                 # backend tests
 cd src-tauri && cargo clippy --all-targets
 ```
+
+## Releases
+
+The CI workflow checks every push and pull request to `main` on Linux and Windows. To publish
+a release, set the new version in `package.json`, `src-tauri/tauri.conf.json` and
+`src-tauri/Cargo.toml`, commit, and push a matching tag:
+
+```sh
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The release workflow then builds a `.deb`, an AppImage, a Windows installer and an Android
+APK, and attaches them to a GitHub Release for that tag. Running the workflow by hand from
+the Actions tab builds the same files without publishing them.
+
+### Signing the Android APK
+
+Without signing secrets the APK is debug-signed: it installs, but a later build signed with a
+real key cannot update it. To sign releases, create a keystore once and keep it safe:
+
+```sh
+keytool -genkeypair -v -keystore syntext-release.keystore -alias syntext \
+  -keyalg RSA -keysize 4096 -validity 10000
+base64 -w 0 syntext-release.keystore > keystore.txt
+```
+
+Then add these repository secrets under Settings, Secrets and variables, Actions:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | The contents of `keystore.txt` |
+| `ANDROID_KEYSTORE_PASSWORD` | The keystore password |
+| `ANDROID_KEY_ALIAS` | `syntext`, or the alias you chose |
+| `ANDROID_KEY_PASSWORD` | The key password |
 
 ## License
 
