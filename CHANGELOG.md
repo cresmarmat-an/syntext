@@ -9,6 +9,8 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
 ### Added
 
 - Syntext reopens the folder you last worked in, with the files you had open and the same
@@ -86,5 +88,6 @@ First release.
 - Installers for Windows (`.exe`), Linux (`.deb` and AppImage) and Android (`.apk`), with a
   `SHA256SUMS` file.
 
-[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/cresmarmat-an/syntext/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cresmarmat-an/syntext/releases/tag/v0.1.0

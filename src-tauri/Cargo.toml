@@ -1,6 +1,6 @@
 [package]
 name = "syntext"
-version = "0.1.0"
+version = "0.1.1"
 description = "Syntext: a cross-platform code editor for desktop and Android."
 license = "Apache-2.0"
 edition = "2021"
