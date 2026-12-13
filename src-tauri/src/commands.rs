@@ -6,9 +6,11 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::error::{AppError, AppResult};
 use crate::extensions::{ExtensionStore, InstalledExtension};
+use crate::file_ops::{CopyReport, DeleteReport};
 use crate::fs::DirEntry;
 use crate::search::{SearchOptions, SearchResult};
 use crate::terminal::{TerminalEvent, Terminals};
+use crate::watcher::FolderWatcher;
 use crate::workspace::{path_to_string, Workspace};
 
 /*
@@ -77,6 +79,49 @@ pub async fn fs_create_file(path: String, workspace: SharedWorkspace<'_>) -> App
 pub async fn fs_create_dir(path: String, workspace: SharedWorkspace<'_>) -> AppResult<()> {
     let root = workspace.root()?;
     blocking(move || crate::fs::create_dir(&root, &path)).await
+}
+
+#[tauri::command]
+pub async fn fs_move(from: String, to: String, workspace: SharedWorkspace<'_>) -> AppResult<()> {
+    let root = workspace.root()?;
+    blocking(move || crate::file_ops::move_entry(&root, &from, &to)).await
+}
+
+#[tauri::command]
+pub async fn fs_copy(from: String, to: String, workspace: SharedWorkspace<'_>) -> AppResult<CopyReport> {
+    let root = workspace.root()?;
+    blocking(move || crate::file_ops::copy_entry(&root, &from, &to)).await
+}
+
+#[tauri::command]
+pub async fn fs_delete(path: String, permanent: bool, workspace: SharedWorkspace<'_>) -> AppResult<DeleteReport> {
+    let root = workspace.root()?;
+    blocking(move || crate::file_ops::delete_entry(&root, &path, permanent)).await
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn fs_reveal(path: String, workspace: SharedWorkspace<'_>) -> AppResult<()> {
+    let root = workspace.root()?;
+    blocking(move || crate::file_ops::reveal_entry(&root, &path)).await
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn fs_reveal(_path: String) -> AppResult<()> {
+    Err(AppError::Unsupported("Showing files in a file manager"))
+}
+
+#[tauri::command]
+pub async fn fs_watch(
+    folders: Vec<String>,
+    app: AppHandle,
+    workspace: SharedWorkspace<'_>,
+    watcher: State<'_, Arc<FolderWatcher>>,
+) -> AppResult<()> {
+    let root = workspace.root()?;
+    let watcher = Arc::clone(&watcher);
+    blocking(move || watcher.watch(&app, &root, &folders)).await
 }
 
 #[tauri::command]

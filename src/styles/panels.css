@@ -228,6 +228,39 @@
     box-shadow: 0 0 0 1px var(--accent) inset;
 }
 
+/* Entries marked by Cut stay dimmed until they are pasted. */
+.tree-row.cut {
+    opacity: 0.5;
+}
+
+.tree-row.drop-target,
+.tree.drop-target {
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.tree-row.editing,
+.tree-row:has(.tree-rename-input) {
+    cursor: default;
+}
+
+.tree-rename-input {
+    flex: 1;
+    min-width: 0;
+    height: calc(var(--row-height) - 4px);
+    padding: 0 5px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-small);
+    background: var(--bg-0);
+    color: var(--text-0);
+    font: inherit;
+    outline: none;
+}
+
+.tree-rename-input.invalid {
+    border-color: var(--danger);
+}
+
 .twisty,
 .twisty-spacer {
     flex: none;

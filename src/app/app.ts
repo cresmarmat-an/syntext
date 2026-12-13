@@ -120,6 +120,8 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         reportError,
     };
     const editors = new EditorArea(editorHost, documents);
+    workspace.onDidMoveEntry.on(({ from, to }) => documents.followMove(from, to));
+    workspace.onDidDeleteEntry.on((path) => void editors.closeDeleted(path));
     // Ctrl or Cmd click: the click has focused that editor's group, so the command uses it.
     const goToDefinitionAt = (view: EditorView, position: number): void => {
         view.dispatch({ selection: EditorSelection.cursor(position) });

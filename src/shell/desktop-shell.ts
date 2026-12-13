@@ -1,10 +1,11 @@
-import type { DockviewApi, DockviewGroupPanel, IContentRenderer, IDockviewPanel, IHeaderActionsRenderer, ITabRenderer, SerializedDockview } from "dockview-core";
+import type { AddPanelPositionOptions, DockviewApi, DockviewGroupPanel, IContentRenderer, IDockviewPanel, IHeaderActionsRenderer, ITabRenderer, Position, SerializedDockview } from "dockview-core";
 import { createDockview, themeAbyssSpaced } from "dockview-core/dist/dockview-core.js";
 import { DisposableStore, Emitter, toDisposable } from "../core/emitter";
 import type { Settings } from "../app/settings";
-import type { EditorArea } from "../editor/editor-area";
+import type { EditorArea, SplitDirection } from "../editor/editor-area";
 import type { EditorGroup } from "../editor/editor-group";
 import { h, iconButton } from "../ui/dom";
+import { currentAppDrag, endAppDrag, type AppDrag } from "../ui/drag-state";
 import { icon, type IconName } from "../ui/icons";
 import type { ExtensionsPanel } from "../ui/panels/extensions-panel";
 import type { FilesPanel, FilesTab } from "../ui/panels/files-panel";
@@ -46,6 +47,13 @@ function isPanelKind(id: string): id is PanelKind {
     return Object.hasOwn(PANELS, id);
 }
 
+const DIRECTION_OF_EDGE: Readonly<Record<Exclude<Position, "center">, SplitDirection>> = {
+    top: "above",
+    bottom: "below",
+    left: "left",
+    right: "right",
+};
+
 /*
     The desktop layout: every panel is a dockview panel that can be dragged into another spot,
     stacked as tabs, split, floated or maximized. Editor groups are dock panels too, so a split
@@ -54,6 +62,7 @@ function isPanelKind(id: string): id is PanelKind {
 export class DesktopShell implements Shell {
     readonly element = h("div", { className: "dock-host" });
     readonly onDidChangePanels = new Emitter<void>();
+    readonly onDidChangeMaximized = new Emitter<void>();
     readonly availablePanels: readonly PanelKind[];
     readonly canSplitEditor = true;
 
@@ -63,6 +72,8 @@ export class DesktopShell implements Shell {
     private readonly disposables = new DisposableStore();
     // Set while the shell itself adds or removes panels, so the callbacks know not to react.
     private pendingGroup: EditorGroup | null = null;
+    // Where the next editor group goes when a drop, not a split command, creates it.
+    private nextPlacement: AddPanelPositionOptions | null = null;
     private adoptingGroup = false;
     private detaching = false;
     private sizesPending = false;
@@ -80,7 +91,7 @@ export class DesktopShell implements Shell {
             createRightHeaderActionComponent: (group) => new GroupActions(this, group),
         });
 
-        this.disposables.add(deps.editors.onDidCreateGroup.on(({ group, beside }) => this.addEditorPanel(group, beside)));
+        this.disposables.add(deps.editors.onDidCreateGroup.on(({ group, beside, direction }) => this.addEditorPanel(group, beside, direction)));
         this.disposables.add(deps.editors.onDidRemoveGroup.on((group) => this.removeEditorPanel(group)));
         this.disposables.add(toDisposable(() => this.cancelSave()));
         const layoutListener = this.api.onDidLayoutChange(() => {
@@ -88,6 +99,29 @@ export class DesktopShell implements Shell {
             this.onDidChangePanels.emit();
         });
         this.disposables.add(toDisposable(() => layoutListener.dispose()));
+        const maximizeListener = this.api.onDidMaximizedGroupChange(() => {
+            this.onDidChangeMaximized.emit();
+            this.onDidChangePanels.emit();
+        });
+        const dragListener = this.api.onUnhandledDragOver((event) => {
+            if (this.acceptsAppDrag(event.nativeEvent, event.position, event.group)) {
+                event.accept();
+            }
+        });
+        const dropListener = this.api.onDidDrop((event) => {
+            const drag = currentAppDrag(event.nativeEvent);
+            if (drag !== null) {
+                endAppDrag();
+                void this.handleAppDrop(drag, event.position, event.group);
+            }
+        });
+        this.disposables.add(
+            toDisposable(() => {
+                maximizeListener.dispose();
+                dragListener.dispose();
+                dropListener.dispose();
+            }),
+        );
 
         /*
             The dock is built before it is on screen, when it has no size, so dockview can only
@@ -117,13 +151,18 @@ export class DesktopShell implements Shell {
         this.api.dispose();
     }
 
+    // Open and on screen: a maximized group hides every panel outside it.
     isPanelVisible(kind: PanelKind): boolean {
-        return this.api.getPanel(kind) !== undefined;
+        const panel = this.api.getPanel(kind);
+        return panel !== undefined && (!this.api.hasMaximizedGroup() || panel.group.api.isMaximized());
     }
 
     togglePanel(kind: PanelKind): void {
         const panel = this.api.getPanel(kind);
         if (panel === undefined) {
+            this.showPanel(kind, true);
+        } else if (!this.isPanelVisible(kind)) {
+            // Hidden by a maximized group: show it instead of closing it.
             this.showPanel(kind, true);
         } else if (!panel.api.isActive && panel.group.panels.length > 1) {
             // Stacked behind another tab: bring it forward rather than closing it.
@@ -138,6 +177,9 @@ export class DesktopShell implements Shell {
             return;
         }
         const existing = this.api.getPanel(kind);
+        if (this.api.hasMaximizedGroup() && existing?.group.api.isMaximized() !== true) {
+            this.api.exitMaximizedGroup();
+        }
         if (existing !== undefined) {
             existing.api.setActive();
         } else {
@@ -195,13 +237,13 @@ export class DesktopShell implements Shell {
         void this.deps.editors.removeGroup(group);
     }
 
-    splitEditor(panelId: string): void {
+    splitEditor(panelId: string, direction: SplitDirection): void {
         const group = this.groupByPanel.get(panelId);
         if (group === undefined) {
             return;
         }
         group.focus();
-        this.deps.editors.splitActive();
+        this.deps.editors.splitActive(direction);
     }
 
     toggleFloating(group: DockviewGroupPanel): void {
@@ -221,6 +263,46 @@ export class DesktopShell implements Shell {
         } else {
             group.api.maximize();
         }
+    }
+
+    /*
+        Editor tabs and explorer files can be dropped on an editor group to open there, or on
+        any panel's edge (or the window's) to open in a new editor group on that side. The
+        explorer and the editor tab strips handle drops inside themselves.
+    */
+    private acceptsAppDrag(nativeEvent: DragEvent | PointerEvent, position: Position, group: DockviewGroupPanel | undefined): boolean {
+        const drag = currentAppDrag(nativeEvent);
+        if (drag === null || (drag.kind === "files" && drag.files.length === 0)) {
+            return false;
+        }
+        if (nativeEvent.target instanceof Element && nativeEvent.target.closest(".editor-tabs") !== null) {
+            return false;
+        }
+        const panelId = group?.activePanel?.id;
+        if (panelId === "files") {
+            return false;
+        }
+        return position !== "center" || (panelId !== undefined && this.groupByPanel.has(panelId));
+    }
+
+    private async handleAppDrop(drag: AppDrag, position: Position, group: DockviewGroupPanel | undefined): Promise<void> {
+        const panelId = group?.activePanel?.id;
+        if (position === "center") {
+            const target = panelId === undefined ? undefined : this.groupByPanel.get(panelId);
+            if (target !== undefined) {
+                await this.deps.editors.acceptDrop(target, drag);
+            }
+            return;
+        }
+        const direction = DIRECTION_OF_EDGE[position];
+        this.nextPlacement = group === undefined ? { direction } : { referenceGroup: group, direction };
+        let created: EditorGroup;
+        try {
+            created = this.deps.editors.createGroup(null, direction);
+        } finally {
+            this.nextPlacement = null;
+        }
+        await this.deps.editors.acceptDrop(created, drag);
     }
 
     private createContent(panelId: string, component: string): IContentRenderer {
@@ -292,26 +374,39 @@ export class DesktopShell implements Shell {
         }
     }
 
-    private addEditorPanel(group: EditorGroup, beside: EditorGroup | null): void {
+    private addEditorPanel(group: EditorGroup, beside: EditorGroup | null, direction: SplitDirection = "right"): void {
         if (this.adoptingGroup) {
             return;
         }
         const besidePanel = beside === null ? undefined : this.panelByGroup.get(beside);
         const anyEditor = [...this.groupByPanel.keys()][0];
         const reference = besidePanel ?? anyEditor;
+        const position = this.nextPlacement ?? (reference === undefined ? undefined : { referencePanel: reference, direction });
         this.pendingGroup = group;
         try {
             this.api.addPanel({
-                id: group.id,
+                id: this.freshEditorPanelId(group),
                 component: EDITOR_COMPONENT,
                 tabComponent: TAB_COMPONENT,
                 title: EDITOR_TITLE,
                 renderer: "always",
-                ...(reference === undefined ? {} : { position: { referencePanel: reference, direction: "right" as const } }),
+                ...(position === undefined ? {} : { position }),
             });
         } finally {
             this.pendingGroup = null;
         }
+    }
+
+    /*
+        A restored layout keeps the editor panel ids of the last session, while editor groups
+        count from 1 again, so a new group's own id can already name a dock panel.
+    */
+    private freshEditorPanelId(group: EditorGroup): string {
+        let id = group.id;
+        for (let suffix = 2; this.api.getPanel(id) !== undefined; suffix++) {
+            id = `${group.id}-${suffix}`;
+        }
+        return id;
     }
 
     private removeEditorPanel(group: EditorGroup): void {
@@ -536,6 +631,7 @@ class GroupActions implements IHeaderActionsRenderer {
         this.listeners.push(
             this.group.api.onDidActivePanelChange(() => this.render()),
             this.group.api.onDidLocationChange(() => this.render()),
+            this.shell.onDidChangeMaximized.on(() => this.render()),
         );
         this.render();
     }
@@ -553,15 +649,28 @@ class GroupActions implements IHeaderActionsRenderer {
             return;
         }
         const floating = this.group.api.location.type === "floating";
+        const maximized = this.group.api.isMaximized();
         const buttons: HTMLButtonElement[] = [];
         if (this.shell.isEditorPanel(panel.id)) {
-            buttons.push(iconButton({ icon: icon("split"), label: "Split Editor", onClick: () => this.shell.splitEditor(panel.id) }));
+            buttons.push(
+                iconButton({ icon: icon("split"), label: "Split Editor Right", onClick: () => this.shell.splitEditor(panel.id, "right") }),
+                iconButton({ icon: icon("splitDown"), label: "Split Editor Down", onClick: () => this.shell.splitEditor(panel.id, "below") }),
+            );
         }
-        buttons.push(
-            iconButton({ icon: icon(floating ? "panelBottom" : "float"), label: floating ? "Dock Panel" : "Float Panel", onClick: () => this.shell.toggleFloating(this.group) }),
-            iconButton({ icon: icon("maximizePanel"), label: "Maximize Panel", onClick: () => this.shell.toggleMaximized(this.group) }),
-            iconButton({ icon: icon("close"), label: "Close Panel", onClick: () => this.shell.closePanel(panel.id) }),
-        );
+        if (!maximized) {
+            buttons.push(iconButton({ icon: icon(floating ? "panelBottom" : "float"), label: floating ? "Dock Panel" : "Float Panel", onClick: () => this.shell.toggleFloating(this.group) }));
+        }
+        // Floating panels cannot be maximized, so they only offer docking.
+        if (!floating) {
+            buttons.push(
+                iconButton({
+                    icon: icon(maximized ? "restorePanel" : "maximizePanel"),
+                    label: maximized ? "Restore Panel" : "Maximize Panel",
+                    onClick: () => this.shell.toggleMaximized(this.group),
+                }),
+            );
+        }
+        buttons.push(iconButton({ icon: icon("close"), label: "Close Panel", onClick: () => this.shell.closePanel(panel.id) }));
         this.element.replaceChildren(...buttons);
     }
 }

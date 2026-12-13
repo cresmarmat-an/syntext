@@ -1,12 +1,17 @@
 import { Emitter } from "../core/emitter";
-import { joinPath, validateEntryName } from "../core/paths";
-import type { DirEntry, WorkspaceBackend } from "../platform/backend";
+import { basename, dirname, joinPath, validateEntryName } from "../core/paths";
+import type { CopyReport, DeleteReport, DirEntry, WorkspaceBackend } from "../platform/backend";
 import type { Settings } from "../app/settings";
 
 // Quick Open and navigation list at most this many files.
 const FILE_LIST_LIMIT = 20_000;
 
-// The open folder, its file listing and file creation.
+export interface EntryMove {
+    from: string;
+    to: string;
+}
+
+// The open folder, its file listing and the file operations the explorer offers.
 export class WorkspaceService {
     private currentRoot: string | null = null;
     private fileList: Promise<string[]> | null = null;
@@ -14,11 +19,30 @@ export class WorkspaceService {
     readonly onDidChangeRoot = new Emitter<string | null>();
     // Fired with the folder whose contents changed.
     readonly onDidChangeFiles = new Emitter<string>();
+    // Fired after an entry was moved or renamed, so open files can follow it.
+    readonly onDidMoveEntry = new Emitter<EntryMove>();
+    // Fired after an entry was deleted, with its path.
+    readonly onDidDeleteEntry = new Emitter<string>();
 
     constructor(
         private readonly backend: WorkspaceBackend,
         private readonly settings: Settings,
-    ) {}
+    ) {
+        backend.onFoldersChanged((folders) => {
+            this.fileList = null;
+            for (const folder of folders) {
+                this.onDidChangeFiles.emit(folder);
+            }
+        });
+    }
+
+    get usesTrash(): boolean {
+        return this.backend.usesTrash;
+    }
+
+    get canReveal(): boolean {
+        return this.backend.canReveal;
+    }
 
     get root(): string | null {
         return this.currentRoot;
@@ -64,15 +88,62 @@ export class WorkspaceService {
     async createFile(folder: string, name: string): Promise<string> {
         const path = this.childPath(folder, name);
         await this.backend.createFile(path);
-        this.afterCreate(folder);
+        this.afterChange(folder);
         return path;
     }
 
     async createFolder(folder: string, name: string): Promise<string> {
         const path = this.childPath(folder, name);
         await this.backend.createDir(path);
-        this.afterCreate(folder);
+        this.afterChange(folder);
         return path;
+    }
+
+    // Renames an entry in place and returns its new path.
+    async rename(path: string, name: string): Promise<string> {
+        const target = this.childPath(dirname(path), name);
+        if (target !== path) {
+            await this.move(path, target);
+        }
+        return target;
+    }
+
+    // Moves an entry into another folder, keeping its name, and returns its new path.
+    async moveInto(path: string, folder: string): Promise<string> {
+        const target = joinPath(folder, basename(path));
+        await this.move(path, target);
+        return target;
+    }
+
+    async copy(from: string, to: string): Promise<CopyReport> {
+        const report = await this.backend.copyEntry(from, to);
+        this.afterChange(dirname(to));
+        return report;
+    }
+
+    async delete(path: string, permanent: boolean): Promise<DeleteReport> {
+        const report = await this.backend.deleteEntry(path, permanent);
+        this.afterChange(dirname(path));
+        this.onDidDeleteEntry.emit(path);
+        return report;
+    }
+
+    reveal(path: string): Promise<void> {
+        return this.backend.revealEntry(path);
+    }
+
+    // Watches exactly these folders for changes made outside Syntext.
+    watch(folders: readonly string[]): Promise<void> {
+        return this.backend.watchFolders(folders);
+    }
+
+    private async move(from: string, to: string): Promise<void> {
+        await this.backend.moveEntry(from, to);
+        this.afterChange(dirname(from));
+        if (dirname(to) !== dirname(from)) {
+            this.afterChange(dirname(to));
+        }
+        this.onDidMoveEntry.emit({ from, to });
     }
 
     private childPath(folder: string, name: string): string {
@@ -83,7 +154,7 @@ export class WorkspaceService {
         return joinPath(folder, name.trim());
     }
 
-    private afterCreate(folder: string): void {
+    private afterChange(folder: string): void {
         this.fileList = null;
         this.onDidChangeFiles.emit(folder);
     }

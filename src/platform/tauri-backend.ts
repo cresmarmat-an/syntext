@@ -1,9 +1,12 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import type { SearchOptions } from "../core/text-search";
 import type {
     Backend,
+    CopyReport,
+    DeleteReport,
     DirEntry,
     ExtensionBackend,
     InstalledExtensionRecord,
@@ -37,6 +40,19 @@ function createWorkspaceBackend(platform: PlatformInfo): WorkspaceBackend {
         writeFile: (path, contents) => invoke<void>("fs_write_file", { path, contents }),
         createFile: (path) => invoke<void>("fs_create_file", { path }),
         createDir: (path) => invoke<void>("fs_create_dir", { path }),
+        moveEntry: (from, to) => invoke<void>("fs_move", { from, to }),
+        copyEntry: (from, to) => invoke<CopyReport>("fs_copy", { from, to }),
+        deleteEntry: (path, permanent) => invoke<DeleteReport>("fs_delete", { path, permanent }),
+        usesTrash: !platform.mobile,
+        canReveal: !platform.mobile,
+        revealEntry: (path) => invoke<void>("fs_reveal", { path }),
+        watchFolders: (paths) => invoke<void>("fs_watch", { folders: paths }),
+        onFoldersChanged: (listener) => {
+            // Mirrors FOLDERS_CHANGED_EVENT in src-tauri/src/watcher.rs.
+            listen<string[]>("workspace://folders-changed", (event) => listener(event.payload)).catch((error: unknown) => {
+                console.error("Syntext could not listen for folder changes.", error);
+            });
+        },
         listFiles: (limit) => invoke<string[]>("workspace_list_files", { limit }),
         search: (options: SearchOptions, maxMatches: number) => invoke<WorkspaceSearchResult>("workspace_search", { options, maxMatches }),
     };

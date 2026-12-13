@@ -43,17 +43,26 @@
     justify-content: flex-end;
 }
 
-.titlebar-logo {
-    display: flex;
-    align-items: center;
-    margin-right: 8px;
-    padding: 4px;
+/* An open panel's toggle turns accent colored with a bar underneath, so "on" reads at a glance. */
+.titlebar .icon-button.toggle {
+    position: relative;
 }
 
 .titlebar .icon-button.toggle.active {
-    background: var(--active);
-    color: var(--text-0);
+    background: var(--accent-soft);
+    color: var(--accent);
     box-shadow: var(--shadow-control);
+}
+
+.titlebar .icon-button.toggle.active::after {
+    content: "";
+    position: absolute;
+    left: 25%;
+    right: 25%;
+    bottom: 1px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--accent);
 }
 
 .titlebar-divider {

@@ -24,15 +24,18 @@ with extensions you write yourself.
 
 - **Editing:** TextMate syntax highlighting for 24 languages, multiple cursors, bracket
   matching, auto-closing pairs, comment toggling, snippets and word-based completion.
-- **Files:** a workspace explorer where you can create files and folders, editor tabs with
-  unsaved markers, split editors, and Go to File (Ctrl+P).
+- **Files:** a workspace explorer with multi-select, inline rename, a right-click menu,
+  drag and drop, cut, copy and paste, and delete to the system trash, which picks up changes
+  made outside the editor; editor tabs with unsaved markers, split editors, and Go to File
+  (Ctrl+P).
 - **Search:** find and replace in the current file, with regular expressions, and search and
   replace across the workspace, which respects `.gitignore`.
 - **Navigation:** Go to Line, Go to Symbol, back and forward history, breadcrumbs, and Go
   to Definition, which finds declarations in the current file, open files and the workspace
   without a language server.
-- **Layout:** drag any panel to dock it beside, above, below or into another; the layout is
-  kept between sessions. On phones, panels open as tabs and bottom sheets.
+- **Layout:** drag any panel or editor tab to dock it beside, above, below or into another,
+  float or maximize panels, and reset the layout from the command palette; the layout is kept
+  between sessions. On phones, panels open as tabs and bottom sheets.
 - **Terminal:** an integrated terminal running your shell (desktop only).
 - **Extensions:** add languages, grammars, themes, icon themes, snippets and commands with
   extensions you write yourself. See [Writing Syntext extensions](docs/extensions.md).
@@ -78,7 +81,8 @@ cd src-tauri && cargo clippy --all-targets
 
 The CI workflow checks every push and pull request to `main` on Linux and Windows. To publish
 a release, set the new version in `package.json`, `src-tauri/tauri.conf.json` and
-`src-tauri/Cargo.toml`, commit, and push a matching tag:
+`src-tauri/Cargo.toml`, rename the Unreleased section of [CHANGELOG.md](CHANGELOG.md) to the
+new version, commit, and push a matching tag:
 
 ```sh
 git tag v0.2.0
@@ -86,7 +90,8 @@ git push origin v0.2.0
 ```
 
 The release workflow then builds a `.deb`, an AppImage, a Windows installer and an Android
-APK, and attaches them to a GitHub Release for that tag. Running the workflow by hand from
+APK, and attaches them to a GitHub Release for that tag, with that version's changelog section
+as the release notes. Running the workflow by hand from
 the Actions tab builds the same files without publishing them.
 
 ### Signing

@@ -7,7 +7,6 @@ import type { PanelKind, Shell } from "../shell/shell";
 import type { WorkspaceService } from "../workspace/workspace-service";
 import { h, iconButton } from "./dom";
 import { icon, type IconName } from "./icons";
-import { logoMark } from "./logo";
 
 export interface TitlebarDependencies {
     commands: CommandRegistry;
@@ -17,9 +16,10 @@ export interface TitlebarDependencies {
     shell: Shell;
 }
 
+// Each toggle's icon pictures the panel it opens, so the bar reads without text labels.
 const PANEL_TOGGLES: ReadonlyArray<{ kind: PanelKind; icon: IconName; label: string; command: string }> = [
-    { kind: "files", icon: "sidebarLeft", label: "Files", command: "view.toggleFiles" },
-    { kind: "terminal", icon: "panelBottom", label: "Terminal", command: "view.toggleTerminal" },
+    { kind: "files", icon: "files", label: "Files", command: "view.toggleFiles" },
+    { kind: "terminal", icon: "terminal", label: "Terminal", command: "view.toggleTerminal" },
     { kind: "extensions", icon: "extensions", label: "Extensions", command: "view.toggleExtensions" },
 ];
 
@@ -49,17 +49,16 @@ export class Titlebar {
         const left = h(
             "div",
             { className: "titlebar-section left" },
-            h("div", { className: "titlebar-logo", title: "Syntext" }, logoMark()),
-            action("command", "Command Palette", "workbench.commandPalette"),
+            action("commandPalette", "Command Palette", "workbench.commandPalette"),
             action("folderOpen", "Open Folder", "file.openFolder"),
-            action("search", "Go to File", "workbench.quickOpen"),
+            action("fileSearch", "Go to File", "workbench.quickOpen"),
             back,
             forward,
         );
 
         const right = h("div", { className: "titlebar-section right" });
         for (const toggle of PANEL_TOGGLES.filter((candidate) => deps.shell.availablePanels.includes(candidate.kind))) {
-            const button = action(toggle.icon, `Toggle ${toggle.label}`, toggle.command);
+            const button = action(toggle.icon, `${toggle.label} panel`, toggle.command);
             button.classList.add("toggle");
             this.toggles.set(toggle.kind, button);
             right.append(button);
@@ -83,7 +82,12 @@ export class Titlebar {
         this.element = h("header", { className: "titlebar", attrs: { "data-tauri-drag-region": "" } }, left, h("div", { className: "titlebar-center", attrs: { "data-tauri-drag-region": "" } }, this.breadcrumb), right);
 
         this.disposables.add(deps.editors.onDidChangeActiveEditor.on(() => this.renderBreadcrumb()));
-        this.disposables.add(deps.workspace.onDidChangeRoot.on(() => this.renderBreadcrumb()));
+        this.disposables.add(
+            deps.workspace.onDidChangeRoot.on(() => {
+                this.renderBreadcrumb();
+                this.updateToggles();
+            }),
+        );
         this.disposables.add(deps.shell.onDidChangePanels.on(() => this.updateToggles()));
         this.renderBreadcrumb();
         this.updateToggles();
@@ -120,7 +124,8 @@ export class Titlebar {
 
     private updateToggles(): void {
         for (const [kind, button] of this.toggles) {
-            const visible = this.deps.shell.isPanelVisible(kind);
+            // With no folder open the welcome screen covers the panels, so none reads as on.
+            const visible = this.deps.workspace.root !== null && this.deps.shell.isPanelVisible(kind);
             button.classList.toggle("active", visible);
             button.setAttribute("aria-pressed", String(visible));
         }

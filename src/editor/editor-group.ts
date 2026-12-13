@@ -4,6 +4,7 @@ import { Emitter } from "../core/emitter";
 import { basename, dirname } from "../core/paths";
 import { icon } from "../ui/icons";
 import { h } from "../ui/dom";
+import { currentAppDrag, endAppDrag, startAppDrag, type AppDrag } from "../ui/drag-state";
 import { logoMark } from "../ui/logo";
 import type { DocumentManager } from "../workspace/document-manager";
 import { peerEdit, type DocumentReplica, type DocumentSession } from "../workspace/document-session";
@@ -24,6 +25,13 @@ export interface OpenOptions {
     // Selection to apply once the file is shown, as document offsets.
     selection?: { anchor: number; head?: number };
     focus?: boolean;
+    // Tab position to open or move the file at; by default it goes after the active tab.
+    index?: number | undefined;
+}
+
+export interface TabDrop {
+    drag: AppDrag;
+    index: number;
 }
 
 // One open file inside a group. It is also a replica, so edits made elsewhere reach it.
@@ -70,9 +78,18 @@ export class EditorGroup {
     readonly onDidChangeView = new Emitter<EditorView>();
     readonly onDidFocus = new Emitter<void>();
     readonly onDidBecomeEmpty = new Emitter<void>();
+    // A tab or file was dropped on this group's tab strip.
+    readonly onDidRequestDrop = new Emitter<TabDrop>();
 
     constructor(private readonly host: EditorGroupHost) {
         this.tabStrip = h("div", { className: "editor-tabs", attrs: { role: "tablist" } });
+        this.tabStrip.addEventListener("dragover", (event) => this.handleTabDragOver(event));
+        this.tabStrip.addEventListener("dragleave", (event) => {
+            if (event.relatedTarget === null || !this.tabStrip.contains(event.relatedTarget as Node)) {
+                this.showDropMarker(null);
+            }
+        });
+        this.tabStrip.addEventListener("drop", (event) => this.handleTabDrop(event));
         this.emptyState = h(
             "div",
             { className: "editor-empty" },
@@ -107,8 +124,10 @@ export class EditorGroup {
         let tab = this.tabs.find((candidate) => candidate.session === session);
         if (tab === undefined) {
             tab = this.createTab(session);
-            const insertAt = this.active === null ? this.tabs.length : this.tabs.indexOf(this.active) + 1;
-            this.tabs.splice(insertAt, 0, tab);
+            const insertAt = options.index ?? (this.active === null ? this.tabs.length : this.tabs.indexOf(this.active) + 1);
+            this.tabs.splice(Math.min(Math.max(insertAt, 0), this.tabs.length), 0, tab);
+        } else if (options.index !== undefined) {
+            this.moveTab(tab, options.index);
         }
         this.activate(tab);
         if (options.selection !== undefined) {
@@ -174,9 +193,23 @@ export class EditorGroup {
         }
     }
 
+    // Moves a tab to `index`, counted as if the tab were not in the strip yet.
+    private moveTab(tab: EditorTab, index: number): void {
+        const from = this.tabs.indexOf(tab);
+        this.tabs.splice(from, 1);
+        const target = index > from ? index - 1 : index;
+        this.tabs.splice(Math.min(Math.max(target, 0), this.tabs.length), 0, tab);
+    }
+
     private createTab(session: DocumentSession): EditorTab {
         const state = EditorState.create({ doc: session.doc, extensions: this.host.baseExtensions() });
         const tab = new EditorTab(session, state, this);
+        tab.element.draggable = true;
+        tab.element.addEventListener("dragstart", (event) => {
+            startAppDrag({ kind: "editor", path: tab.session.path, sourceGroupId: this.id }, event.dataTransfer);
+            tab.element.classList.add("dragging");
+        });
+        tab.element.addEventListener("dragend", () => tab.element.classList.remove("dragging"));
         tab.element.addEventListener("mousedown", (event) => {
             if (event.button === 1) {
                 event.preventDefault();
@@ -189,9 +222,11 @@ export class EditorGroup {
         });
         const dirtyListener = session.onDidChangeDirty.on(() => this.render());
         const languageListener = session.onDidChangeLanguage.on(() => this.loadLanguage(tab));
+        const pathListener = session.onDidChangePath.on(() => this.render());
         tab.cleanups.push(
             () => dirtyListener.dispose(),
             () => languageListener.dispose(),
+            () => pathListener.dispose(),
         );
         this.loadLanguage(tab);
         return tab;
@@ -295,6 +330,49 @@ export class EditorGroup {
         if (transactions.some((transaction) => transaction.docChanged || transaction.selection !== undefined)) {
             this.onDidChangeView.emit(view);
         }
+    }
+
+    // Where a drop at this pointer position lands in the tab strip.
+    private dropIndexAt(clientX: number): number {
+        const index = this.tabs.findIndex((tab) => {
+            const bounds = tab.element.getBoundingClientRect();
+            return clientX < bounds.left + bounds.width / 2;
+        });
+        return index < 0 ? this.tabs.length : index;
+    }
+
+    private handleTabDragOver(event: DragEvent): void {
+        const drag = currentAppDrag(event);
+        if (drag === null || (drag.kind === "files" && drag.files.length === 0)) {
+            return;
+        }
+        event.preventDefault();
+        if (event.dataTransfer !== null) {
+            event.dataTransfer.dropEffect = drag.kind === "files" ? "copy" : "move";
+        }
+        this.showDropMarker(this.dropIndexAt(event.clientX));
+    }
+
+    private handleTabDrop(event: DragEvent): void {
+        const drag = currentAppDrag(event);
+        this.showDropMarker(null);
+        if (drag === null) {
+            return;
+        }
+        // Handled here, so the dock does not also treat it as a drop on the panel.
+        event.preventDefault();
+        event.stopPropagation();
+        endAppDrag();
+        this.onDidRequestDrop.emit({ drag, index: this.dropIndexAt(event.clientX) });
+    }
+
+    // Draws the insertion line before the tab at `index`, or after the last tab.
+    private showDropMarker(index: number | null): void {
+        this.tabs.forEach((tab, position) => {
+            tab.element.classList.toggle("drop-before", index === position);
+            tab.element.classList.toggle("drop-after", index === this.tabs.length && position === this.tabs.length - 1);
+        });
+        this.tabStrip.classList.toggle("drop-target", index !== null);
     }
 
     private render(): void {

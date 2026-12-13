@@ -1,4 +1,5 @@
 import { Emitter } from "../core/emitter";
+import { isSameOrInside, rebasePath } from "../core/paths";
 import type { ExtensionService } from "../extensions/extension-service";
 import type { WorkspaceBackend } from "../platform/backend";
 import { DocumentSession } from "./document-session";
@@ -15,6 +16,7 @@ export class DocumentManager {
     readonly onDidClose = new Emitter<DocumentSession>();
     readonly onDidSave = new Emitter<DocumentSession>();
     readonly onDidChangeDirty = new Emitter<DocumentSession>();
+    readonly onDidChangePath = new Emitter<DocumentSession>();
 
     constructor(
         private readonly backend: WorkspaceBackend,
@@ -59,6 +61,22 @@ export class DocumentManager {
     async saveAll(): Promise<void> {
         for (const session of this.dirtySessions()) {
             await this.save(session);
+        }
+    }
+
+    // Open files inside a deleted or moved entry, which is either one file or a folder.
+    sessionsUnder(path: string): DocumentSession[] {
+        return this.all().filter((session) => isSameOrInside(path, session.path));
+    }
+
+    // Keeps open files attached to their new paths after an entry was moved or renamed.
+    followMove(from: string, to: string): void {
+        for (const session of this.sessionsUnder(from)) {
+            this.sessions.delete(session.path);
+            session.relocate(rebasePath(session.path, from, to));
+            this.sessions.set(session.path, session);
+            session.setLanguage(this.extensions.languages.detectLanguage(session.path, session.doc.line(1).text));
+            this.onDidChangePath.emit(session);
         }
     }
 

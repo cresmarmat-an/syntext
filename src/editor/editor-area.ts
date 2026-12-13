@@ -1,8 +1,19 @@
 import type { EditorView } from "@codemirror/view";
 import { Emitter } from "../core/emitter";
+import { basename } from "../core/paths";
+import type { AppDrag } from "../ui/drag-state";
 import type { DocumentManager } from "../workspace/document-manager";
 import type { DocumentSession } from "../workspace/document-session";
 import { EditorGroup, type EditorGroupHost, type OpenOptions } from "./editor-group";
+
+// Where a new group goes relative to the group it splits from.
+export type SplitDirection = "left" | "right" | "above" | "below";
+
+export interface GroupCreation {
+    group: EditorGroup;
+    beside: EditorGroup | null;
+    direction: SplitDirection;
+}
 
 export interface EditorLocation {
     path: string;
@@ -26,7 +37,7 @@ export class EditorArea {
     private readonly backStack: EditorLocation[] = [];
     private readonly forwardStack: EditorLocation[] = [];
 
-    readonly onDidCreateGroup = new Emitter<{ group: EditorGroup; beside: EditorGroup | null }>();
+    readonly onDidCreateGroup = new Emitter<GroupCreation>();
     readonly onDidRemoveGroup = new Emitter<EditorGroup>();
     readonly onDidChangeActiveEditor = new Emitter<ActiveEditor | null>();
     readonly onDidChangeActiveView = new Emitter<EditorView>();
@@ -34,7 +45,14 @@ export class EditorArea {
     constructor(
         private readonly host: EditorGroupHost,
         private readonly documents: DocumentManager,
-    ) {}
+    ) {
+        // The title bar and status bar show the active file's path, so a rename must reach them.
+        documents.onDidChangePath.on((session) => {
+            if (this.activeEditor?.session === session) {
+                this.onDidChangeActiveEditor.emit(this.activeEditor);
+            }
+        });
+    }
 
     get activeGroup(): EditorGroup | null {
         return this.focused;
@@ -49,10 +67,11 @@ export class EditorArea {
         return this.groups;
     }
 
-    createGroup(beside: EditorGroup | null = null): EditorGroup {
+    createGroup(beside: EditorGroup | null = null, direction: SplitDirection = "right"): EditorGroup {
         const group = new EditorGroup(this.host);
         this.groups.push(group);
         group.onDidFocus.on(() => this.setFocused(group));
+        group.onDidRequestDrop.on(({ drag, index }) => void this.acceptDrop(group, drag, index));
         group.onDidChangeActive.on(() => {
             if (this.focused === group) {
                 this.onDidChangeActiveEditor.emit(this.activeEditor);
@@ -63,7 +82,7 @@ export class EditorArea {
                 this.onDidChangeActiveView.emit(view);
             }
         });
-        this.onDidCreateGroup.emit({ group, beside });
+        this.onDidCreateGroup.emit({ group, beside, direction });
         this.setFocused(group);
         return group;
     }
@@ -93,12 +112,70 @@ export class EditorArea {
     }
 
     // Opens the active file in a new group beside the current one.
-    splitActive(): void {
+    splitActive(direction: SplitDirection = "right"): void {
         const current = this.activeEditor;
-        const group = this.createGroup(this.focused);
+        const group = this.createGroup(this.focused, direction);
         if (current !== null) {
             const selection = current.group.view.state.selection.main;
             group.open(current.session, { selection: { anchor: selection.anchor, head: selection.head }, focus: true });
+        }
+    }
+
+    groupById(id: string): EditorGroup | undefined {
+        return this.groups.find((group) => group.id === id);
+    }
+
+    /*
+        Handles a tab or files dropped on a group. A tab moves out of its old group (which
+        closes when that was its last tab); files from the explorer open as new tabs.
+    */
+    async acceptDrop(target: EditorGroup, drag: AppDrag, index?: number): Promise<void> {
+        if (drag.kind === "editor") {
+            this.moveEditor(drag.path, drag.sourceGroupId, target, index);
+            return;
+        }
+        let position = index;
+        for (const path of drag.files) {
+            try {
+                const session = await this.documents.open(path);
+                target.open(session, { index: position, focus: true });
+                position = position === undefined ? undefined : position + 1;
+            } catch (error: unknown) {
+                this.host.reportError(`Could not open ${basename(path)}`, error);
+            }
+        }
+        this.setFocused(target);
+    }
+
+    private moveEditor(path: string, sourceGroupId: string, target: EditorGroup, index?: number): void {
+        const source = this.groupById(sourceGroupId);
+        const session = this.documents.get(path);
+        if (source === undefined || session === undefined || !source.sessions.includes(session)) {
+            return;
+        }
+        const selection = source === target ? undefined : source.view.state.selection.main;
+        target.open(session, {
+            index,
+            focus: true,
+            ...(selection === undefined || source.activeSession !== session ? {} : { selection: { anchor: selection.anchor, head: selection.head } }),
+        });
+        this.setFocused(target);
+        if (source !== target) {
+            // The target now shows the file too, so this close never asks about unsaved edits.
+            void source.closeSession(session);
+        }
+    }
+
+    /*
+        Closes tabs of files that were deleted on disk. Files with unsaved edits stay open so
+        the text is not lost; saving them writes the file again.
+    */
+    async closeDeleted(path: string): Promise<void> {
+        const deleted = this.documents.sessionsUnder(path).filter((session) => !session.isDirty);
+        for (const group of [...this.groups]) {
+            for (const session of deleted) {
+                await group.closeSession(session);
+            }
         }
     }
 

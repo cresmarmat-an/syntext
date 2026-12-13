@@ -67,7 +67,10 @@ export function registerBuiltinCommands(context: CommandContext): void {
         definitions.push({ id: "view.toggleTerminal", title: "Toggle Terminal", category: "View", keybinding: "ctrl+`", run: () => shell.togglePanel("terminal") });
     }
     if (shell.canSplitEditor) {
-        definitions.push({ id: "editor.split", title: "Split Editor", category: "View", keybinding: "mod+\\", run: () => editors.splitActive() });
+        definitions.push(
+            { id: "editor.split", title: "Split Editor Right", category: "View", keybinding: "mod+\\", run: () => editors.splitActive("right") },
+            { id: "editor.splitDown", title: "Split Editor Down", category: "View", run: () => editors.splitActive("below") },
+        );
     }
     for (const definition of definitions) {
         commands.register(definition);

@@ -32,6 +32,11 @@ pub enum AppError {
     Archive(String),
     #[error("{0}")]
     Terminal(String),
+    #[cfg(desktop)]
+    #[error("Could not move {path} to the trash: {reason}")]
+    Trash { path: String, reason: String },
+    #[error("Could not watch the folder for changes: {0}")]
+    Watch(String),
     // Only phones lack features; desktop builds never construct this.
     #[cfg(mobile)]
     #[error("{0} is not available on this device.")]

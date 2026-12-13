@@ -76,6 +76,47 @@ export function validateEntryName(name: string): string | null {
     return null;
 }
 
+// True when `path` is `ancestor` itself or lies anywhere inside it.
+export function isSameOrInside(ancestor: string, path: string): boolean {
+    const base = trimTrailingSeparators(ancestor);
+    if (path === base) {
+        return true;
+    }
+    return path.startsWith(base) && SEPARATOR_PATTERN.test(path.charAt(base.length));
+}
+
+// Rewrites a path after the folder or file at `from` moved to `to`. Unrelated paths come back unchanged.
+export function rebasePath(path: string, from: string, to: string): string {
+    if (!isSameOrInside(from, path)) {
+        return path;
+    }
+    return `${trimTrailingSeparators(to)}${path.slice(trimTrailingSeparators(from).length)}`;
+}
+
+/*
+    A free name for a pasted copy, in the style file managers use: "notes copy.md", then
+    "notes copy 2.md". The extension stays last so the copy keeps its file type.
+*/
+export function copyName(name: string, taken: ReadonlySet<string>): string {
+    if (!taken.has(name)) {
+        return name;
+    }
+    const dot = name.lastIndexOf(".");
+    const stem = dot > 0 ? name.slice(0, dot) : name;
+    const extension = dot > 0 ? name.slice(dot) : "";
+    for (let attempt = 1; ; attempt++) {
+        const candidate = `${stem} copy${attempt === 1 ? "" : ` ${attempt}`}${extension}`;
+        if (!taken.has(candidate)) {
+            return candidate;
+        }
+    }
+}
+
+// Drops paths that sit inside another listed path, so a folder and its contents act once.
+export function outermostPaths(paths: readonly string[]): string[] {
+    return paths.filter((path) => !paths.some((other) => other !== path && isSameOrInside(other, path)));
+}
+
 function trimTrailingSeparators(path: string): string {
     let end = path.length;
     while (end > 1 && (path[end - 1] === "/" || path[end - 1] === "\\")) {

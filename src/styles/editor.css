@@ -71,6 +71,31 @@
     background: var(--editor-bg);
 }
 
+.editor-tab.dragging {
+    opacity: 0.45;
+}
+
+/* The insertion line shown while a tab or file is dragged over the tab strip. */
+.editor-tab.drop-before::before,
+.editor-tab.drop-after::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    bottom: 2px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+    pointer-events: none;
+}
+
+.editor-tab.drop-before::before {
+    left: -2px;
+}
+
+.editor-tab.drop-after::before {
+    right: -2px;
+}
+
 .editor-tab-name {
     overflow: hidden;
     white-space: nowrap;

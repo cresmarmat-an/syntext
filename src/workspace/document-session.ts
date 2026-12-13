@@ -26,15 +26,29 @@ export class DocumentSession {
     readonly onDidChangeDirty = new Emitter<boolean>();
     readonly onDidChangeContent = new Emitter<void>();
     readonly onDidChangeLanguage = new Emitter<string>();
+    // Fired when the file was moved or renamed on disk.
+    readonly onDidChangePath = new Emitter<string>();
 
     constructor(
-        readonly path: string,
+        private currentPath: string,
         text: string,
         private language: string,
     ) {
         this.lineEnding = text.includes("\r\n") ? "\r\n" : "\n";
         this.currentDoc = Text.of(text.split(/\r\n?|\n/));
         this.savedDoc = this.currentDoc;
+    }
+
+    get path(): string {
+        return this.currentPath;
+    }
+
+    // Points the session at the file's new location; the text and undo history stay.
+    relocate(path: string): void {
+        if (path !== this.currentPath) {
+            this.currentPath = path;
+            this.onDidChangePath.emit(path);
+        }
     }
 
     get doc(): Text {

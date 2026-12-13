@@ -5,8 +5,10 @@ use tauri::Manager;
 mod commands;
 mod error;
 mod extensions;
+mod file_ops;
 mod fs;
 mod search;
+mod watcher;
 mod workspace;
 
 #[cfg(desktop)]
@@ -17,6 +19,7 @@ mod terminal;
 
 use extensions::ExtensionStore;
 use terminal::Terminals;
+use watcher::FolderWatcher;
 use workspace::Workspace;
 
 // Installed extensions live here, inside the app's own data folder.
@@ -28,6 +31,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Workspace::default()))
         .manage(Terminals::default())
+        .manage(Arc::new(FolderWatcher::default()))
         .setup(|app| {
             let extensions_dir = app.path().app_data_dir()?.join(EXTENSIONS_FOLDER);
             app.manage(Arc::new(ExtensionStore::new(extensions_dir)));
@@ -41,6 +45,11 @@ pub fn run() {
             commands::fs_write_file,
             commands::fs_create_file,
             commands::fs_create_dir,
+            commands::fs_move,
+            commands::fs_copy,
+            commands::fs_delete,
+            commands::fs_reveal,
+            commands::fs_watch,
             commands::workspace_list_files,
             commands::workspace_search,
             commands::extensions_list,

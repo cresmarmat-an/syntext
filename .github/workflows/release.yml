@@ -354,16 +354,34 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Only the changelog is needed here, read from the released commit.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          sparse-checkout: |
+            CHANGELOG.md
+            scripts/changelog-section.sh
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
 
+      # The notes start with the tag's CHANGELOG.md section, then list the downloads.
       - name: Write the release notes
         env:
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
         run: |
+          if ! changes=$(bash scripts/changelog-section.sh "$RELEASE_TAG" CHANGELOG.md); then
+            echo "::warning::CHANGELOG.md has no section for ${RELEASE_TAG#v}, so the release notes only list the downloads."
+            changes=""
+          fi
           {
+            if [ -n "$changes" ]; then
+              echo "$changes"
+              echo
+            fi
             echo "## Downloads"
             echo
             echo "- **Windows:** the \`.exe\` setup file."

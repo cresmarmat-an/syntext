@@ -1,4 +1,4 @@
-import { joinPath } from "../core/paths";
+import { isSameOrInside, joinPath, rebasePath } from "../core/paths";
 import { compileSearch, findInText } from "../core/text-search";
 import type { Backend, DirEntry, FileMatches, WorkspaceBackend } from "./backend";
 
@@ -54,6 +54,42 @@ function createMemoryWorkspace(): WorkspaceBackend {
         return [...names.entries()].map(([name, kind]) => ({ name, kind, path: joinPath(path, name) }));
     };
 
+    const exists = (path: string): boolean => files.has(path) || directories.has(path);
+
+    // Applies `rename` to every file and folder at or under `path`.
+    const remapTree = (path: string, rename: (entry: string) => string | null): void => {
+        for (const [file, text] of [...files]) {
+            if (isSameOrInside(path, file)) {
+                files.delete(file);
+                const target = rename(file);
+                if (target !== null) {
+                    files.set(target, text);
+                }
+            }
+        }
+        for (const directory of [...directories]) {
+            if (isSameOrInside(path, directory)) {
+                directories.delete(directory);
+                const target = rename(directory);
+                if (target !== null) {
+                    directories.add(target);
+                }
+            }
+        }
+    };
+
+    const requireFreeTarget = (from: string, to: string): void => {
+        if (!exists(from)) {
+            throw new Error(`${from} does not exist.`);
+        }
+        if (exists(to)) {
+            throw new Error(`${to} already exists.`);
+        }
+        if (isSameOrInside(from, to)) {
+            throw new Error(`${from} cannot go inside itself.`);
+        }
+    };
+
     return {
         defaultWorkspace: async () => ROOT,
         openWorkspace: async () => ROOT,
@@ -72,6 +108,33 @@ function createMemoryWorkspace(): WorkspaceBackend {
         createDir: async (path) => {
             directories.add(path);
         },
+        moveEntry: async (from, to) => {
+            requireFreeTarget(from, to);
+            remapTree(from, (entry) => rebasePath(entry, from, to));
+        },
+        copyEntry: async (from, to) => {
+            requireFreeTarget(from, to);
+            for (const [file, text] of [...files]) {
+                if (isSameOrInside(from, file)) {
+                    files.set(rebasePath(file, from, to), text);
+                }
+            }
+            for (const directory of [...directories]) {
+                if (isSameOrInside(from, directory)) {
+                    directories.add(rebasePath(directory, from, to));
+                }
+            }
+            return { skippedLinks: 0 };
+        },
+        deleteEntry: async (path) => {
+            remapTree(path, () => null);
+            return { trashed: false };
+        },
+        usesTrash: false,
+        canReveal: false,
+        revealEntry: unsupported,
+        watchFolders: async () => undefined,
+        onFoldersChanged: () => undefined,
         listFiles: async (limit) => [...files.keys()].slice(0, limit),
         search: async (options, maxMatches) => {
             const compiled = compileSearch(options);

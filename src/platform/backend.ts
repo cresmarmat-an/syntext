@@ -17,6 +17,16 @@ export interface WorkspaceSearchResult {
     truncated: boolean;
 }
 
+export interface CopyReport {
+    // Links the platform could not recreate in the copy (Windows without extra privileges).
+    skippedLinks: number;
+}
+
+export interface DeleteReport {
+    // False when the entry was removed for good instead of going to the system trash.
+    trashed: boolean;
+}
+
 export interface WorkspaceBackend {
     // Folder a phone opens by default, inside the app's own storage. Null on desktop.
     defaultWorkspace(): Promise<string | null>;
@@ -28,6 +38,19 @@ export interface WorkspaceBackend {
     writeFile(path: string, contents: string): Promise<void>;
     createFile(path: string): Promise<void>;
     createDir(path: string): Promise<void>;
+    // Move or rename; refuses to overwrite an existing entry.
+    moveEntry(from: string, to: string): Promise<void>;
+    copyEntry(from: string, to: string): Promise<CopyReport>;
+    deleteEntry(path: string, permanent: boolean): Promise<DeleteReport>;
+    // True where deletes go to a system trash that can restore them.
+    readonly usesTrash: boolean;
+    // True where the system file manager can be opened at a file (desktop only).
+    readonly canReveal: boolean;
+    revealEntry(path: string): Promise<void>;
+    // Replaces the set of folders watched for outside changes.
+    watchFolders(paths: readonly string[]): Promise<void>;
+    // Called with the folders whose contents changed outside the app.
+    onFoldersChanged(listener: (folders: string[]) => void): void;
     listFiles(limit: number): Promise<string[]>;
     search(options: SearchOptions, maxMatches: number): Promise<WorkspaceSearchResult>;
 }
