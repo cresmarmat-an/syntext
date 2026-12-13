@@ -9,6 +9,11 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+### Changed
+
+- The title bar's panel buttons no longer have an underline. An open panel's button keeps
+  its tinted background and accent-colored icon.
+
 ## [0.1.0] - 2026-12-13
 
 First release.
