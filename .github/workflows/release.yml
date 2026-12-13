@@ -135,13 +135,16 @@ jobs:
         shell: pwsh
         run: |
           $files = @(Get-Item src-tauri/target/release/syntext.exe) + @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe)
+          $unsigned = 0
           foreach ($file in $files) {
             $signature = Get-AuthenticodeSignature $file.FullName
-            if (-not $signature.SignerCertificate) {
-              Write-Output "::error::$($file.Name) is not signed."
-              exit 1
-            }
-            Write-Output "$($file.Name): signed by $($signature.SignerCertificate.Subject), status $($signature.Status)"
+            Write-Output "$($file.Name): $($signature.Status), signer $($signature.SignerCertificate.Subject)"
+            Write-Output "  $($signature.StatusMessage)"
+            if ($signature.Status -eq 'NotSigned') { $unsigned++ }
+          }
+          if ($unsigned -gt 0) {
+            Write-Output "::error::$unsigned file(s) are not signed."
+            exit 1
           }
 
       - uses: actions/upload-artifact@v7
@@ -344,11 +347,18 @@ jobs:
           } > release-notes.md
           cat release-notes.md
 
+      # A release made first on the website, which also creates the tag, gets the files added to it.
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" artifacts/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Syntext ${GITHUB_REF_NAME}" \
-            --notes-file release-notes.md
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "Syntext ${GITHUB_REF_NAME}" --notes-file release-notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Syntext ${GITHUB_REF_NAME}" \
+              --notes-file release-notes.md
+          fi
