@@ -1,6 +1,16 @@
 import { Annotation, Text, Transaction, type ChangeSet } from "@codemirror/state";
 import { Emitter } from "../core/emitter";
 
+export type LineEnding = "\n" | "\r\n";
+
+// The line ending a file already uses, or null when it has no line break.
+export function detectLineEnding(text: string): LineEnding | null {
+    if (text.includes("\r\n")) {
+        return "\r\n";
+    }
+    return /[\r\n]/.test(text) ? "\n" : null;
+}
+
 // Marks transactions that replay an edit made in another editor showing the same file.
 export const peerEdit = Annotation.define<boolean>();
 
@@ -17,8 +27,8 @@ export interface DocumentReplica {
 export class DocumentSession {
     private currentDoc: Text;
     private savedDoc: Text;
-    // Files with Windows line endings keep them on save.
-    readonly lineEnding: "\n" | "\r\n";
+    // Files keep the line endings they have; a file with no line break yet takes the default.
+    readonly lineEnding: LineEnding;
     private dirty = false;
     private contentVersion = 0;
     private readonly replicas = new Set<DocumentReplica>();
@@ -33,8 +43,9 @@ export class DocumentSession {
         private currentPath: string,
         text: string,
         private language: string,
+        defaultLineEnding: LineEnding = "\n",
     ) {
-        this.lineEnding = text.includes("\r\n") ? "\r\n" : "\n";
+        this.lineEnding = detectLineEnding(text) ?? defaultLineEnding;
         this.currentDoc = Text.of(text.split(/\r\n?|\n/));
         this.savedDoc = this.currentDoc;
     }

@@ -3,6 +3,7 @@ import { DisposableStore } from "../core/emitter";
 import { basename } from "../core/paths";
 import { utf8ByteLength } from "../core/text-size";
 import type { CommandRegistry } from "../app/command-registry";
+import type { Settings } from "../app/settings";
 import type { EditorArea } from "../editor/editor-area";
 import type { ExtensionService } from "../extensions/extension-service";
 import type { DocumentSession } from "../workspace/document-session";
@@ -15,13 +16,13 @@ export interface StatusbarDependencies {
     workspace: WorkspaceService;
     extensions: ExtensionService;
     commands: CommandRegistry;
+    settings: Settings;
     // Phones show a shorter bar: position, language and save state only.
     compact: boolean;
 }
 
 // Counting bytes walks the whole document, so it waits until typing pauses.
 const SIZE_UPDATE_DELAY_MS = 250;
-const INDENT_LABEL = "Spaces: 4";
 
 // The thin bar under the editor: folder, cursor position, file size, language and save state.
 export class Statusbar {
@@ -30,7 +31,7 @@ export class Statusbar {
     private readonly position = statusButton();
     private readonly lines = h("span", { className: "status-item" });
     private readonly size = h("span", { className: "status-item" });
-    private readonly indent = h("span", { className: "status-item", text: INDENT_LABEL });
+    private readonly indent = statusButton();
     private readonly lineEnding = h("span", { className: "status-item" });
     private readonly language = statusButton();
     private readonly saveState = statusButton("save-state");
@@ -44,6 +45,7 @@ export class Statusbar {
         this.bindCommand(this.position, "navigate.goToLine", "Go to Line");
         this.bindCommand(this.language, "editor.changeLanguage", "Change Language Mode");
         this.bindCommand(this.saveState, "file.save", "Save");
+        this.bindCommand(this.indent, "preferences.indentation", "Change Indentation");
         const left = h("div", { className: "status-section" }, deps.compact ? null : this.folder, this.position, deps.compact ? null : this.lines, deps.compact ? null : this.size);
         const right = h("div", { className: "status-section right" }, deps.compact ? null : this.indent, deps.compact ? null : this.lineEnding, this.language, this.saveState);
         this.element = h("footer", { className: `statusbar${deps.compact ? " compact" : ""}` }, left, right);
@@ -51,7 +53,15 @@ export class Statusbar {
         this.disposables.add(deps.workspace.onDidChangeRoot.on(() => this.renderFolder()));
         this.disposables.add(deps.editors.onDidChangeActiveEditor.on((active) => this.track(active?.session ?? null)));
         this.disposables.add(deps.editors.onDidChangeActiveView.on((view) => this.renderPosition(view)));
+        this.disposables.add(
+            deps.settings.onDidChange.on((key) => {
+                if (key === "tabSize" || key === "insertSpaces") {
+                    this.renderIndent();
+                }
+            }),
+        );
         this.renderFolder();
+        this.renderIndent();
         this.track(deps.editors.activeEditor?.session ?? null);
     }
 
@@ -70,6 +80,11 @@ export class Statusbar {
             const detail = button.dataset["detail"];
             button.title = detail === undefined || detail === "" ? action : `${detail}\n${action}`;
         });
+    }
+
+    private renderIndent(): void {
+        const tabSize = this.deps.settings.get("tabSize");
+        this.indent.textContent = this.deps.settings.get("insertSpaces") ? `Spaces: ${tabSize}` : `Tab Size: ${tabSize}`;
     }
 
     private renderFolder(): void {

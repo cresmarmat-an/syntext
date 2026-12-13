@@ -1,36 +1,31 @@
 import { Emitter } from "../core/emitter";
 import { parseOpenFiles, rememberOpenFiles, type OpenFilesByFolder, type OpenFilesRecord } from "../workspace/open-files";
+import { USER_SETTINGS, defaultUserSettings, isDefaultValue, parseUserSettings, type UserSettingKey, type UserSettings } from "./settings-schema";
 
-export interface SettingsData {
-    themeId: string;
-    iconThemeId: string | null;
+export { DEFAULT_THEME_ID, MAX_FONT_SIZE, MIN_FONT_SIZE } from "./settings-schema";
+
+// State the app keeps for itself, beside the preferences shown on the Settings page.
+interface AppState {
     recentFolders: string[];
     // The files that were open in each recent folder, reopened when the folder is opened again.
     openFiles: OpenFilesByFolder;
-    wordWrap: boolean;
-    fontSize: number;
     // Serialized dock layout from the desktop shell; null means the default layout.
     dockLayout: unknown;
     disabledExtensions: string[];
+    // Shortcuts the user changed, by command id; an empty string removes the shortcut.
+    keybindings: Record<string, string>;
 }
 
-export const DEFAULT_THEME_ID = "syntext-dark";
-export const MIN_FONT_SIZE = 10;
-export const MAX_FONT_SIZE = 28;
-const DEFAULT_FONT_SIZE = 13;
+export type SettingsData = UserSettings & AppState;
+
 const MAX_RECENT_FOLDERS = 8;
+const MAX_KEYBINDING_OVERRIDES = 500;
+const MAX_KEYBINDING_LENGTH = 64;
 const STORAGE_KEY = "syntext.settings.v1";
 
-const DEFAULTS: SettingsData = {
-    themeId: DEFAULT_THEME_ID,
-    iconThemeId: null,
-    recentFolders: [],
-    openFiles: {},
-    wordWrap: false,
-    fontSize: DEFAULT_FONT_SIZE,
-    dockLayout: null,
-    disabledExtensions: [],
-};
+function defaultSettings(): SettingsData {
+    return { ...defaultUserSettings(), recentFolders: [], openFiles: {}, dockLayout: null, disabledExtensions: [], keybindings: {} };
+}
 
 // User preferences, kept in the webview's local storage.
 export class Settings {
@@ -54,6 +49,15 @@ export class Settings {
             console.warn("Could not save settings:", error);
         }
         this.onDidChange.emit(key);
+    }
+
+    // Puts a preference from the Settings page back to its default value.
+    reset(key: UserSettingKey): void {
+        this.set(key, structuredClone(USER_SETTINGS[key].defaultValue));
+    }
+
+    isDefault(key: UserSettingKey): boolean {
+        return isDefaultValue(key, this.data[key]);
     }
 
     addRecentFolder(path: string): void {
@@ -84,23 +88,33 @@ function readSettings(storage: Storage): SettingsData {
         // Corrupt settings are replaced by defaults rather than blocking startup.
         raw = null;
     }
-    if (typeof raw !== "object" || raw === null) {
-        return { ...DEFAULTS };
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+        return defaultSettings();
     }
     const stored = raw as Record<string, unknown>;
-    const fontSize = typeof stored["fontSize"] === "number" ? Math.round(stored["fontSize"]) : DEFAULT_FONT_SIZE;
     return {
-        themeId: typeof stored["themeId"] === "string" ? stored["themeId"] : DEFAULTS.themeId,
-        iconThemeId: typeof stored["iconThemeId"] === "string" ? stored["iconThemeId"] : null,
+        ...parseUserSettings(stored),
         recentFolders: stringList(stored["recentFolders"]).slice(0, MAX_RECENT_FOLDERS),
         openFiles: parseOpenFiles(stored["openFiles"]),
-        wordWrap: stored["wordWrap"] === true,
-        fontSize: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, fontSize)),
         dockLayout: stored["dockLayout"] ?? null,
         disabledExtensions: stringList(stored["disabledExtensions"]),
+        keybindings: parseKeybindingOverrides(stored["keybindings"]),
     };
 }
 
 function stringList(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function parseKeybindingOverrides(value: unknown): Record<string, string> {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        return {};
+    }
+    const overrides: Record<string, string> = {};
+    for (const [commandId, binding] of Object.entries(value).slice(0, MAX_KEYBINDING_OVERRIDES)) {
+        if (commandId !== "__proto__" && typeof binding === "string" && binding.length <= MAX_KEYBINDING_LENGTH) {
+            overrides[commandId] = binding;
+        }
+    }
+    return overrides;
 }

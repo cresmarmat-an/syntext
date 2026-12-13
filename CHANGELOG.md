@@ -20,6 +20,18 @@ Unreleased as you go, and rename that heading to the new version before you push
   Search in Files and Show All Commands.
 - The status bar is clickable: the folder name opens a recent folder, Ln and Col goes to a
   line, the language name changes the language, and Unsaved saves the file.
+- Settings page, opened with Ctrl+, (Cmd+, on macOS), the gear in the title bar or Open
+  Settings in the command palette. It has a search box, applies every change at once, keeps
+  it for next time, and each changed setting has its own reset button.
+- Editor settings: font family and size, tab size, spaces or tabs, word wrap, line numbers,
+  current line highlight, bracket matching and auto-closing brackets.
+- Appearance settings: color theme, file icon theme and window zoom (desktop).
+- File settings: auto save after a delay or when Syntext loses focus, trim trailing
+  whitespace and add a final newline on save, line endings for new files, and the files and
+  folders the explorer and Go to File leave out, with * and ? patterns.
+- Keyboard shortcuts (desktop): see every command's shortcut, change it by pressing the new
+  keys, remove it or reset it. Taking a shortcut that another command uses asks first.
+- The indentation item in the status bar shows Spaces or Tab Size and opens its settings.
 
 ### Changed
 

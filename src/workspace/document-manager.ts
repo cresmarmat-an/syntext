@@ -1,8 +1,22 @@
+import { ChangeSet } from "@codemirror/state";
 import { Emitter } from "../core/emitter";
 import { isSameOrInside, rebasePath } from "../core/paths";
 import type { ExtensionService } from "../extensions/extension-service";
 import type { WorkspaceBackend } from "../platform/backend";
-import { DocumentSession } from "./document-session";
+import { DocumentSession, type LineEnding } from "./document-session";
+import { saveCleanupChanges, type SaveCleanupOptions } from "./save-cleanup";
+
+// Settings that shape how files are opened and saved, read each time they are needed.
+export interface DocumentPreferences {
+    newFileLineEnding(): LineEnding;
+    saveCleanup(): SaveCleanupOptions;
+}
+
+/*
+    Why a file is being saved. Auto save after a pause in typing skips the cleanup, so trimming
+    never removes a space the user just typed and is about to follow with a word.
+*/
+export type SaveReason = "explicit" | "afterDelay" | "focusChange";
 
 /*
     Opens each file once and hands the same session to every editor that shows it.
@@ -21,6 +35,7 @@ export class DocumentManager {
     constructor(
         private readonly backend: WorkspaceBackend,
         private readonly extensions: ExtensionService,
+        private readonly preferences: DocumentPreferences,
     ) {
         extensions.onDidChange.on(() => this.redetectLanguages());
     }
@@ -51,16 +66,27 @@ export class DocumentManager {
         return loading;
     }
 
-    async save(session: DocumentSession): Promise<void> {
+    async save(session: DocumentSession, reason: SaveReason = "explicit"): Promise<void> {
+        if (reason !== "afterDelay") {
+            this.cleanUpBeforeSave(session);
+        }
         const snapshot = session.doc;
         await this.backend.writeFile(session.path, session.textOf(snapshot));
         session.markSaved(snapshot);
         this.onDidSave.emit(session);
     }
 
-    async saveAll(): Promise<void> {
+    async saveAll(reason: SaveReason = "explicit"): Promise<void> {
         for (const session of this.dirtySessions()) {
-            await this.save(session);
+            await this.save(session, reason);
+        }
+    }
+
+    private cleanUpBeforeSave(session: DocumentSession): void {
+        const doc = session.doc;
+        const changes = saveCleanupChanges(doc, this.preferences.saveCleanup());
+        if (changes.length > 0) {
+            session.applyChanges(ChangeSet.of(changes, doc.length));
         }
     }
 
@@ -92,7 +118,7 @@ export class DocumentManager {
         const text = await this.backend.readFile(path);
         const newline = text.indexOf("\n");
         const firstLine = newline < 0 ? text : text.slice(0, newline);
-        const session = new DocumentSession(path, text, this.extensions.languages.detectLanguage(path, firstLine));
+        const session = new DocumentSession(path, text, this.extensions.languages.detectLanguage(path, firstLine), this.preferences.newFileLineEnding());
         session.onDidChangeDirty.on(() => this.onDidChangeDirty.emit(session));
         this.sessions.set(path, session);
         this.onDidOpen.emit(session);

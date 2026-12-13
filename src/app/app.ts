@@ -4,7 +4,7 @@ import type { EditorView } from "@codemirror/view";
 import { basename } from "../core/paths";
 import { EditorArea } from "../editor/editor-area";
 import type { EditorGroupHost } from "../editor/editor-group";
-import { baseEditorExtensions } from "../editor/editor-setup";
+import { baseEditorExtensions, type EditorPreferences } from "../editor/editor-setup";
 import { buildLanguageSupport } from "../editor/language-support";
 import { SymbolService } from "../editor/symbol-service";
 import { TextMateEngine, type GrammarProvider } from "../editor/textmate/engine";
@@ -24,12 +24,14 @@ import { ExtensionsPanel } from "../ui/panels/extensions-panel";
 import { FilesPanel } from "../ui/panels/files-panel";
 import { TerminalPanel } from "../ui/panels/terminal-panel";
 import { QuickInput } from "../ui/quick-input";
+import { SettingsView } from "../ui/settings/settings-view";
 import { StartActions } from "../ui/start-actions";
 import { Statusbar } from "../ui/statusbar";
 import { Titlebar } from "../ui/titlebar";
 import { Toasts, type ToastKind } from "../ui/toast";
 import { WelcomeView } from "../ui/welcome";
 import { resizeHandles } from "../ui/window-frame";
+import { AutoSaver } from "../workspace/auto-saver";
 import { DocumentManager } from "../workspace/document-manager";
 import type { DocumentSession } from "../workspace/document-session";
 import { WorkspaceService } from "../workspace/workspace-service";
@@ -85,17 +87,30 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const icons = new FileIconProvider();
     const themes = new ThemeService(extensions, engine, settings, icons);
     themes.onDidFail.on((message) => notify(message, "warning"));
-    const documents = new DocumentManager(backend.workspace, extensions);
+    const documents = new DocumentManager(backend.workspace, extensions, {
+        newFileLineEnding: () => (settings.get("newFileLineEnding") === "crlf" ? "\r\n" : "\n"),
+        saveCleanup: () => ({ trimTrailingWhitespace: settings.get("trimTrailingWhitespace"), insertFinalNewline: settings.get("insertFinalNewline") }),
+    });
     const workspace = new WorkspaceService(backend.workspace, settings);
+    startAutoSave(settings, documents, reportError);
     const symbols = new SymbolService(engine, extensions);
     const commands = new CommandRegistry(isMac);
+    commands.setKeybindingOverrides(settings.get("keybindings"));
+    settings.onDidChange.on((key) => {
+        if (key === "keybindings") {
+            commands.setKeybindingOverrides(settings.get("keybindings"));
+        }
+    });
     commands.onDidFail.on(({ id, error }) => reportError(`Command "${id}" failed.`, error));
 
     applyPlatformClasses(platform, backend);
-    applyFontSize(settings);
+    applyEditorFont(settings);
+    applyWindowZoom(settings, backend, reportError);
     settings.onDidChange.on((key) => {
-        if (key === "fontSize") {
-            applyFontSize(settings);
+        if (key === "fontSize" || key === "editorFontFamily") {
+            applyEditorFont(settings);
+        } else if (key === "uiZoom") {
+            applyWindowZoom(settings, backend, reportError);
         }
     });
 
@@ -122,7 +137,7 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
 
     const editorHost: EditorGroupHost = {
         documents,
-        baseExtensions: () => baseEditorExtensions({ onDefinitionClick: (view, position) => goToDefinitionAt(view, position) }, settings.get("wordWrap"), isMac),
+        baseExtensions: () => baseEditorExtensions({ onDefinitionClick: (view, position) => goToDefinitionAt(view, position) }, editorPreferences(settings), isMac),
         buildLanguageSupport: (session) => buildLanguageSupport({ engine, extensions, languageId: session.languageId, path: session.path }),
         fileIcon: (path, languageId) => icons.fileIcon(path, languageId),
         confirmClose: (session) => confirmClose(session),
@@ -139,8 +154,8 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         commands.execute("navigate.goToDefinition");
     };
     settings.onDidChange.on((key) => {
-        if (key === "wordWrap") {
-            editors.setWordWrap(settings.get("wordWrap"));
+        if (EDITOR_PREFERENCE_KEYS.has(key)) {
+            editors.setPreferences(editorPreferences(settings));
         }
     });
 
@@ -163,7 +178,7 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
     const workbench = h("div", { className: `workbench ${platform.mobile ? "mobile" : "desktop"}` });
     const main = h("main", { className: "workbench-main" });
     const quickInput = new QuickInput(workbench, (error) => reportError("The list could not be shown.", error));
-    const statusbar = new Statusbar({ editors, workspace, extensions, commands, compact: platform.mobile });
+    const statusbar = new Statusbar({ editors, workspace, extensions, commands, settings, compact: platform.mobile });
 
     const shell: Shell = platform.mobile
         ? new MobileShell({ editors, files, extensions: extensionsPanel, statusbar: statusbar.element })
@@ -206,7 +221,17 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         recentFolders: () => settings.get("recentFolders"),
         openFolder: (path) => openFolder(path),
     });
-    const context: CommandContext = { commands, settings, workspace, documents, editors, extensions, quickOpen, shell, files, definitions, openFolder, notify };
+    const settingsView = new SettingsView({
+        settings,
+        commands,
+        isMac,
+        mobile: platform.mobile,
+        canZoomWindow: backend.window.available,
+        colorThemes: () => extensions.themes().map(({ contribution }) => ({ value: contribution.id, label: contribution.label })),
+        iconThemes: () => extensions.iconThemes().map(({ contribution }) => ({ value: contribution.id, label: contribution.label })),
+        showExtensionsPanel: () => shell.showPanel("extensions", true),
+    });
+    const context: CommandContext = { commands, settings, settingsView, workspace, documents, editors, extensions, quickOpen, shell, files, definitions, openFolder, notify };
     registerBuiltinCommands(context);
 
     const host = new ExtensionHost(extensions, extensionHostEditor(editors, notify));
@@ -348,6 +373,68 @@ function applyPlatformClasses(platform: PlatformInfo, backend: Backend): void {
     classes.toggle("is-browser", !platform.native);
 }
 
-function applyFontSize(settings: Settings): void {
-    document.documentElement.style.setProperty("--editor-font-size", `${settings.get("fontSize")}px`);
+function startAutoSave(settings: Settings, documents: DocumentManager, reportError: (message: string, error: unknown) => void): void {
+    const autoSaver = new AutoSaver({
+        onDidOpen: documents.onDidOpen,
+        onDidClose: documents.onDidClose,
+        openDocuments: () => documents.all(),
+        save: (session, reason) => documents.save(session, reason),
+        mode: () => settings.get("autoSave"),
+        delayMs: () => settings.get("autoSaveDelay"),
+        reportError: (session, error) => reportError(`Could not auto save ${basename(session.path)}.`, error),
+    });
+    window.addEventListener("blur", () => autoSaver.handleFocusLost());
+    // Phones rarely blur the window; leaving the app hides the page instead.
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+            autoSaver.handleFocusLost();
+        }
+    });
+    settings.onDidChange.on((key) => {
+        if (key === "autoSave" || key === "autoSaveDelay") {
+            autoSaver.handleModeChanged();
+        }
+    });
+}
+
+const EDITOR_PREFERENCE_KEYS: ReadonlySet<string> = new Set([
+    "tabSize",
+    "insertSpaces",
+    "wordWrap",
+    "lineNumbers",
+    "highlightActiveLine",
+    "bracketMatching",
+    "autoCloseBrackets",
+] satisfies Array<keyof EditorPreferences>);
+
+function editorPreferences(settings: Settings): EditorPreferences {
+    return {
+        tabSize: settings.get("tabSize"),
+        insertSpaces: settings.get("insertSpaces"),
+        wordWrap: settings.get("wordWrap"),
+        lineNumbers: settings.get("lineNumbers"),
+        highlightActiveLine: settings.get("highlightActiveLine"),
+        bracketMatching: settings.get("bracketMatching"),
+        autoCloseBrackets: settings.get("autoCloseBrackets"),
+    };
+}
+
+function applyEditorFont(settings: Settings): void {
+    const style = document.documentElement.style;
+    style.setProperty("--editor-font-size", `${settings.get("fontSize")}px`);
+    const family = settings.get("editorFontFamily");
+    if (family === "") {
+        style.removeProperty("--editor-font-family");
+    } else {
+        // The built-in fonts stay as fallbacks for a font that is not installed.
+        style.setProperty("--editor-font-family", `${family}, var(--font-mono)`);
+    }
+}
+
+// Zooming the whole webview keeps dockview's and CodeMirror's mouse positions right, unlike CSS zoom.
+function applyWindowZoom(settings: Settings, backend: Backend, reportError: (message: string, error: unknown) => void): void {
+    if (!backend.window.available) {
+        return;
+    }
+    backend.window.setZoom(settings.get("uiZoom") / 100).catch((error: unknown) => reportError("Could not change the window zoom.", error));
 }

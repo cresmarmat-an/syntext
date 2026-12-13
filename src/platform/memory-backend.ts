@@ -183,6 +183,7 @@ export function createMemoryBackend(): Backend {
             startResize: unsupported,
             isMaximized: async () => false,
             onResized: () => undefined,
+            setZoom: unsupported,
             onCloseRequested: () => undefined,
         },
         dialogs: { confirm: async (message) => window.confirm(message) },

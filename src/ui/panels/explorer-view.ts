@@ -113,6 +113,7 @@ export class ExplorerView {
 
         this.disposables.add(deps.workspace.onDidChangeRoot.on(() => void this.loadRoot()));
         this.disposables.add(deps.workspace.onDidChangeFiles.on((folder) => void this.reloadFolder(folder)));
+        this.disposables.add(deps.workspace.onDidChangeHiddenEntries.on(() => void this.refresh()));
         this.disposables.add(
             deps.workspace.onDidMoveEntry.on(({ from, to }) => {
                 this.selection.remap((path) => rebasePath(path, from, to));

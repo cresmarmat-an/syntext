@@ -252,7 +252,7 @@
 }
 
 .editor-host .cm-editor .cm-scroller {
-    font-family: var(--font-mono);
+    font-family: var(--editor-font-family, var(--font-mono));
     line-height: 1.6;
 }
 

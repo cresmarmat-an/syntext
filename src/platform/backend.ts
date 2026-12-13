@@ -94,6 +94,8 @@ export interface WindowControls {
     startResize(direction: ResizeDirection): Promise<void>;
     isMaximized(): Promise<boolean>;
     onResized(listener: () => void): void;
+    // Scales everything in the window; 1 is normal size. Only where `available` is true.
+    setZoom(factor: number): Promise<void>;
     /*
         Asked before the window closes, whatever closed it (title bar button, keyboard, OS).
         Resolving false keeps the window open.

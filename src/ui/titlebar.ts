@@ -36,9 +36,20 @@ export class Titlebar {
 
     constructor(private readonly deps: TitlebarDependencies) {
         const run = (command: string) => () => deps.commands.execute(command);
+        const actions: Array<{ button: HTMLButtonElement; label: string; command: string }> = [];
         const action = (iconName: IconName, label: string, command: string): HTMLButtonElement => {
-            const shortcut = deps.commands.shortcutFor(command);
-            return iconButton({ icon: icon(iconName), label: shortcut === null ? label : `${label} (${shortcut})`, onClick: run(command) });
+            const button = iconButton({ icon: icon(iconName), label, onClick: run(command) });
+            actions.push({ button, label, command });
+            return button;
+        };
+        // Tooltips name the shortcut, so they follow shortcuts changed in Settings.
+        const updateTooltips = (): void => {
+            for (const { button, label, command } of actions) {
+                const shortcut = deps.commands.shortcutFor(command);
+                const text = shortcut === null ? label : `${label} (${shortcut})`;
+                button.title = text;
+                button.setAttribute("aria-label", text);
+            }
         };
 
         const back = action("arrowLeft", "Go Back", "navigate.back");
@@ -63,6 +74,11 @@ export class Titlebar {
             this.toggles.set(toggle.kind, button);
             right.append(button);
         }
+        const settingsButton = action("settings", "Settings", "preferences.openSettings");
+        settingsButton.classList.add("settings-button");
+        right.append(settingsButton);
+        updateTooltips();
+        this.disposables.add(deps.commands.onDidChange.on(updateTooltips));
 
         this.maximizeButton = null;
         if (deps.window.available) {

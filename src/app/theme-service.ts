@@ -26,6 +26,11 @@ export type ThemeKind = "dark" | "light";
 // Applies the selected color theme and file icon theme, and re-applies them when extensions change.
 export class ThemeService {
     private kind: ThemeKind = "dark";
+    // Counts color theme loads so a slow load never overwrites a theme chosen after it.
+    private colorThemeRequest = 0;
+    private iconThemeRequest = 0;
+    private pendingColorTheme: Promise<void> = Promise.resolve();
+    private pendingIconTheme: Promise<void> = Promise.resolve();
     readonly onDidChangeKind = new Emitter<ThemeKind>();
     readonly onDidFail = new Emitter<string>();
 
@@ -36,6 +41,14 @@ export class ThemeService {
         private readonly icons: FileIconProvider,
     ) {
         extensions.onDidChange.on(() => void this.applyAll());
+        // The Settings page and Reset change these keys directly, so the theme follows the setting.
+        settings.onDidChange.on((key) => {
+            if (key === "themeId") {
+                this.pendingColorTheme = this.applyColorTheme(settings.get("themeId"));
+            } else if (key === "iconThemeId") {
+                this.pendingIconTheme = this.applyIconTheme(settings.get("iconThemeId"));
+            }
+        });
     }
 
     get currentKind(): ThemeKind {
@@ -56,15 +69,16 @@ export class ThemeService {
 
     async selectColorTheme(themeId: string): Promise<void> {
         this.settings.set("themeId", themeId);
-        await this.applyColorTheme(themeId);
+        await this.pendingColorTheme;
     }
 
     async selectIconTheme(themeId: string | null): Promise<void> {
         this.settings.set("iconThemeId", themeId);
-        await this.applyIconTheme(themeId);
+        await this.pendingIconTheme;
     }
 
     private async applyColorTheme(themeId: string): Promise<void> {
+        const request = ++this.colorThemeRequest;
         let theme: ResolvedTheme | null = null;
         try {
             theme = await this.extensions.loadTheme(themeId);
@@ -75,7 +89,7 @@ export class ThemeService {
             // The theme's extension was removed or is broken; fall back without changing the saved choice.
             theme = await this.extensions.loadTheme(DEFAULT_THEME_ID);
         }
-        if (theme === null) {
+        if (theme === null || request !== this.colorThemeRequest) {
             return;
         }
         this.engine.setTheme(theme);
@@ -88,15 +102,21 @@ export class ThemeService {
     }
 
     private async applyIconTheme(themeId: string | null): Promise<void> {
+        const request = ++this.iconThemeRequest;
         if (themeId === null) {
             this.icons.setTheme(null);
             return;
         }
         try {
-            this.icons.setTheme(await this.extensions.loadIconTheme(themeId));
+            const theme = await this.extensions.loadIconTheme(themeId);
+            if (request === this.iconThemeRequest) {
+                this.icons.setTheme(theme);
+            }
         } catch (error: unknown) {
-            this.icons.setTheme(null);
-            this.onDidFail.emit(`Could not load file icon theme "${themeId}": ${errorMessage(error)}`);
+            if (request === this.iconThemeRequest) {
+                this.icons.setTheme(null);
+                this.onDidFail.emit(`Could not load file icon theme "${themeId}": ${errorMessage(error)}`);
+            }
         }
     }
 }

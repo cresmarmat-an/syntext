@@ -2,6 +2,7 @@ import { Emitter } from "../core/emitter";
 import { basename, dirname, joinPath, validateEntryName } from "../core/paths";
 import type { CopyReport, DeleteReport, DirEntry, WorkspaceBackend } from "../platform/backend";
 import type { Settings } from "../app/settings";
+import { compileNameMatcher, isHiddenPath, type NameMatcher } from "../core/name-pattern";
 
 // Quick Open and navigation list at most this many files.
 const FILE_LIST_LIMIT = 20_000;
@@ -15,6 +16,7 @@ export interface EntryMove {
 export class WorkspaceService {
     private currentRoot: string | null = null;
     private fileList: Promise<string[]> | null = null;
+    private isHiddenName: NameMatcher;
 
     readonly onDidChangeRoot = new Emitter<string | null>();
     // Fired with the folder whose contents changed.
@@ -23,11 +25,20 @@ export class WorkspaceService {
     readonly onDidMoveEntry = new Emitter<EntryMove>();
     // Fired after an entry was deleted, with its path.
     readonly onDidDeleteEntry = new Emitter<string>();
+    // Fired when the list of hidden files and folders changed, so views can list again.
+    readonly onDidChangeHiddenEntries = new Emitter<void>();
 
     constructor(
         private readonly backend: WorkspaceBackend,
         private readonly settings: Settings,
     ) {
+        this.isHiddenName = compileNameMatcher(settings.get("hiddenEntries"));
+        settings.onDidChange.on((key) => {
+            if (key === "hiddenEntries") {
+                this.isHiddenName = compileNameMatcher(settings.get("hiddenEntries"));
+                this.onDidChangeHiddenEntries.emit();
+            }
+        });
         backend.onFoldersChanged((folders) => {
             this.fileList = null;
             for (const folder of folders) {
@@ -74,7 +85,8 @@ export class WorkspaceService {
 
     async readDir(path: string): Promise<DirEntry[]> {
         const entries = await this.backend.readDir(path);
-        return entries.sort((left, right) => {
+        const isHidden = this.isHiddenName;
+        return entries.filter((entry) => !isHidden(entry.name)).sort((left, right) => {
             if (left.kind !== right.kind) {
                 return left.kind === "directory" ? -1 : 1;
             }
@@ -82,15 +94,17 @@ export class WorkspaceService {
         });
     }
 
-    files(): Promise<string[]> {
-        if (this.currentRoot === null) {
-            return Promise.resolve([]);
+    async files(): Promise<string[]> {
+        const root = this.currentRoot;
+        if (root === null) {
+            return [];
         }
         this.fileList ??= this.backend.listFiles(FILE_LIST_LIMIT).catch((error: unknown) => {
             this.fileList = null;
             throw error;
         });
-        return this.fileList;
+        const isHidden = this.isHiddenName;
+        return (await this.fileList).filter((path) => !isHiddenPath(root, path, isHidden));
     }
 
     async createFile(folder: string, name: string): Promise<string> {

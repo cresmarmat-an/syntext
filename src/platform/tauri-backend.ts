@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import type { SearchOptions } from "../core/text-search";
@@ -111,6 +112,7 @@ function createWindowControls(platform: PlatformInfo): WindowControls {
         onResized: (listener) => {
             void appWindow.onResized(() => listener());
         },
+        setZoom: (factor) => getCurrentWebview().setZoom(factor),
         onCloseRequested: (shouldClose) => {
             void appWindow.onCloseRequested(async (event) => {
                 if (!(await shouldClose())) {

@@ -8,6 +8,7 @@ import type { ExtensionHost } from "../extensions/host/extension-host";
 import type { Shell } from "../shell/shell";
 import type { FilesPanel } from "../ui/panels/files-panel";
 import { showPrompt } from "../ui/modal";
+import type { SettingsView } from "../ui/settings/settings-view";
 import type { DocumentManager } from "../workspace/document-manager";
 import type { WorkspaceService } from "../workspace/workspace-service";
 import type { CommandDefinition, CommandRegistry } from "./command-registry";
@@ -17,6 +18,7 @@ import { MAX_FONT_SIZE, MIN_FONT_SIZE, type Settings } from "./settings";
 export interface CommandContext {
     commands: CommandRegistry;
     settings: Settings;
+    settingsView: SettingsView;
     workspace: WorkspaceService;
     documents: DocumentManager;
     editors: EditorArea;
@@ -59,11 +61,16 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "editor.toggleWordWrap", title: "Toggle Word Wrap", category: "View", keybinding: "alt+z", run: () => context.settings.set("wordWrap", !context.settings.get("wordWrap")) },
         { id: "view.zoomIn", title: "Increase Editor Font Size", category: "View", keybinding: "mod+=", run: () => changeFontSize(context, 1) },
         { id: "view.zoomOut", title: "Decrease Editor Font Size", category: "View", keybinding: "mod+-", run: () => changeFontSize(context, -1) },
+        { id: "preferences.openSettings", title: "Open Settings", category: "Preferences", keybinding: "mod+,", run: () => context.settingsView.open() },
+        { id: "preferences.indentation", title: "Change Indentation", category: "Preferences", hidden: true, run: () => context.settingsView.open("indent") },
         { id: "preferences.colorTheme", title: "Color Theme", category: "Preferences", run: () => quickOpen.pickColorTheme() },
         { id: "preferences.iconTheme", title: "File Icon Theme", category: "Preferences", run: () => quickOpen.pickIconTheme() },
         { id: "editor.changeLanguage", title: "Change Language Mode", category: "Editor", run: () => quickOpen.pickLanguage() },
         { id: "view.resetLayout", title: "Reset Panel Layout", category: "View", run: () => shell.resetLayout() },
     ];
+    if (context.settingsView.hasKeyboardSection) {
+        definitions.push({ id: "preferences.keyboardShortcuts", title: "Keyboard Shortcuts", category: "Preferences", run: () => context.settingsView.openSection("Keyboard") });
+    }
     if (context.workspace.canPickFiles) {
         definitions.push({ id: "file.openFile", title: "Open File", category: "File", run: () => pickAndOpenFile(context) });
     }

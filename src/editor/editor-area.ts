@@ -5,6 +5,7 @@ import type { AppDrag } from "../ui/drag-state";
 import type { DocumentManager } from "../workspace/document-manager";
 import type { DocumentSession } from "../workspace/document-session";
 import { EditorGroup, type EditorGroupHost, type OpenOptions } from "./editor-group";
+import type { EditorPreferences } from "./editor-setup";
 
 // Where a new group goes relative to the group it splits from.
 export type SplitDirection = "left" | "right" | "above" | "below";
@@ -198,10 +199,10 @@ export class EditorArea {
         await this.travel(this.forwardStack, this.backStack);
     }
 
-    // Applies a word wrap change to every open editor.
-    setWordWrap(enabled: boolean): void {
+    // Applies changed editor settings to every open editor.
+    setPreferences(preferences: EditorPreferences): void {
         for (const group of this.groups) {
-            group.setWordWrap(enabled);
+            group.setPreferences(preferences);
         }
     }
 

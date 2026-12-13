@@ -136,3 +136,42 @@ export function formatKeybinding(binding: Keybinding, isMac: boolean): string {
 function capitalize(text: string): string {
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+const MODIFIER_KEYS = new Set(["control", "shift", "alt", "meta", "altgraph", "os", "capslock", "fn", "dead", "unidentified", "process"]);
+
+const KEY_WRITE_NAMES: Readonly<Record<string, string>> = { " ": "space", "+": "plus" };
+
+/*
+    The keybinding a key press makes, for recording a new shortcut. Null while only modifiers
+    are held, or for keys that cannot be told apart reliably.
+*/
+export function keybindingFromEvent(event: KeyEventLike): Keybinding | null {
+    const key = event.key.toLowerCase();
+    if (key.length === 0 || MODIFIER_KEYS.has(key)) {
+        return null;
+    }
+    return { ctrl: event.ctrlKey, shift: event.shiftKey, alt: event.altKey, meta: event.metaKey, key };
+}
+
+// Writes a keybinding in the text form parseKeybinding reads, without "mod".
+export function serializeKeybinding(binding: Keybinding): string {
+    const parts: string[] = [];
+    if (binding.ctrl) {
+        parts.push("ctrl");
+    }
+    if (binding.alt) {
+        parts.push("alt");
+    }
+    if (binding.shift) {
+        parts.push("shift");
+    }
+    if (binding.meta) {
+        parts.push("meta");
+    }
+    parts.push(KEY_WRITE_NAMES[binding.key] ?? binding.key);
+    return parts.join("+");
+}
+
+export function sameKeybinding(left: Keybinding, right: Keybinding): boolean {
+    return left.ctrl === right.ctrl && left.shift === right.shift && left.alt === right.alt && left.meta === right.meta && left.key === right.key;
+}

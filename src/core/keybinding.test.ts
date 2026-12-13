@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatKeybinding, KeybindingSyntaxError, matchesKeybinding, parseKeybinding } from "./keybinding";
+import { formatKeybinding, keybindingFromEvent, KeybindingSyntaxError, matchesKeybinding, parseKeybinding, sameKeybinding, serializeKeybinding } from "./keybinding";
 
 const event = (key: string, modifiers: Partial<{ ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }> = {}) => ({
     key,
@@ -40,5 +40,36 @@ describe("keybindings", () => {
         expect(formatKeybinding(parseKeybinding("ctrl+shift+p", false), false)).toBe("Ctrl+Shift+P");
         expect(formatKeybinding(parseKeybinding("mod+p", true), true)).toBe("⌘P");
         expect(formatKeybinding(parseKeybinding("alt+left", false), false)).toBe("Alt+Left");
+    });
+});
+
+describe("recording keybindings", () => {
+    it("ignores presses of modifiers alone", () => {
+        expect(keybindingFromEvent(event("Control", { ctrlKey: true }))).toBeNull();
+        expect(keybindingFromEvent(event("Shift", { shiftKey: true }))).toBeNull();
+        expect(keybindingFromEvent(event("Dead"))).toBeNull();
+    });
+
+    it("records a key with its modifiers", () => {
+        expect(keybindingFromEvent(event("P", { ctrlKey: true, shiftKey: true }))).toEqual({ ctrl: true, shift: true, alt: false, meta: false, key: "p" });
+        expect(keybindingFromEvent(event("F5"))).toEqual({ ctrl: false, shift: false, alt: false, meta: false, key: "f5" });
+    });
+
+    it("writes bindings that parse back to the same binding", () => {
+        const presses = [event("p", { ctrlKey: true, shiftKey: true }), event(" ", { ctrlKey: true }), event("+", { ctrlKey: true }), event("ArrowLeft", { altKey: true }), event("k", { metaKey: true })];
+        for (const press of presses) {
+            const binding = keybindingFromEvent(press);
+            expect(binding).not.toBeNull();
+            if (binding !== null) {
+                expect(parseKeybinding(serializeKeybinding(binding), false)).toEqual(binding);
+            }
+        }
+        expect(serializeKeybinding(parseKeybinding("mod+shift+p", false))).toBe("ctrl+shift+p");
+        expect(serializeKeybinding(parseKeybinding("ctrl+space", false))).toBe("ctrl+space");
+    });
+
+    it("compares bindings field by field", () => {
+        expect(sameKeybinding(parseKeybinding("ctrl+k", false), parseKeybinding("mod+k", false))).toBe(true);
+        expect(sameKeybinding(parseKeybinding("ctrl+k", false), parseKeybinding("ctrl+shift+k", false))).toBe(false);
     });
 });

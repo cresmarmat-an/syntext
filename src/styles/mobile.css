@@ -11,12 +11,13 @@
 }
 
 .workbench.mobile .titlebar {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 6px;
     padding: 0 6px;
 }
 
-.workbench.mobile .titlebar-section.right,
+/* Phones keep only the Settings button on the right; panels open from the bottom navigation. */
+.workbench.mobile .titlebar-section.right > :not(.settings-button),
 .workbench.mobile .titlebar .history-button {
     display: none;
 }

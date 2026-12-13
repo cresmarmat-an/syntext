@@ -19,7 +19,18 @@ import {
 
 // Per-editor settings that change at runtime.
 export const languageCompartment = new Compartment();
-export const wrapCompartment = new Compartment();
+export const preferencesCompartment = new Compartment();
+
+// The editor options on the Settings page, applied to every open editor when they change.
+export interface EditorPreferences {
+    tabSize: number;
+    insertSpaces: boolean;
+    wordWrap: boolean;
+    lineNumbers: boolean;
+    highlightActiveLine: boolean;
+    bracketMatching: boolean;
+    autoCloseBrackets: boolean;
+}
 
 /*
     Keys Syntext uses for workspace commands (Ctrl+G go to line, Alt+Left/Right history), taken
@@ -36,10 +47,26 @@ export interface EditorBehavior {
     onDefinitionClick(view: EditorView, position: number): void;
 }
 
-export function baseEditorExtensions(behavior: EditorBehavior, wordWrap: boolean, isMac: boolean): Extension {
+/*
+    Everything the Settings page can switch, kept in one compartment. It sits first in the editor's
+    extensions so the line numbers stay left of the fold gutter and closing-bracket keys win over
+    the default keymap.
+*/
+export function preferencesExtension(preferences: EditorPreferences): Extension {
     return [
-        lineNumbers(),
-        highlightActiveLineGutter(),
+        preferences.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : [],
+        preferences.highlightActiveLine ? highlightActiveLine() : [],
+        preferences.bracketMatching ? bracketMatching() : [],
+        preferences.autoCloseBrackets ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
+        preferences.wordWrap ? EditorView.lineWrapping : [],
+        EditorState.tabSize.of(preferences.tabSize),
+        indentUnit.of(preferences.insertSpaces ? " ".repeat(preferences.tabSize) : "\t"),
+    ];
+}
+
+export function baseEditorExtensions(behavior: EditorBehavior, preferences: EditorPreferences, isMac: boolean): Extension {
+    return [
+        preferencesCompartment.of(preferencesExtension(preferences)),
         highlightSpecialChars(),
         history(),
         codeFolding({ placeholderText: "..." }),
@@ -47,17 +74,11 @@ export function baseEditorExtensions(behavior: EditorBehavior, wordWrap: boolean
         drawSelection(),
         dropCursor(),
         EditorState.allowMultipleSelections.of(true),
-        EditorState.tabSize.of(4),
-        indentUnit.of("    "),
         indentOnInput(),
-        bracketMatching(),
-        closeBrackets(),
         rectangularSelection(),
         crosshairCursor(),
-        highlightActiveLine(),
         highlightSelectionMatches(),
         search({ top: true }),
-        wrapCompartment.of(wordWrap ? EditorView.lineWrapping : []),
         languageCompartment.of([]),
         EditorView.domEventHandlers({
             mousedown: (event, view) => {
@@ -75,7 +96,6 @@ export function baseEditorExtensions(behavior: EditorBehavior, wordWrap: boolean
             },
         }),
         keymap.of([
-            ...closeBracketsKeymap,
             ...withoutReservedKeys(defaultKeymap),
             ...withoutReservedKeys(searchKeymap),
             ...historyKeymap,
@@ -84,8 +104,4 @@ export function baseEditorExtensions(behavior: EditorBehavior, wordWrap: boolean
             indentWithTab,
         ]),
     ];
-}
-
-export function wrapExtension(enabled: boolean): Extension {
-    return enabled ? EditorView.lineWrapping : [];
 }

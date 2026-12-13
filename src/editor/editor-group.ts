@@ -8,7 +8,7 @@ import { currentAppDrag, endAppDrag, startAppDrag, type AppDrag } from "../ui/dr
 import { logoMark } from "../ui/logo";
 import type { DocumentManager } from "../workspace/document-manager";
 import { peerEdit, type DocumentReplica, type DocumentSession } from "../workspace/document-session";
-import { languageCompartment, wrapCompartment, wrapExtension } from "./editor-setup";
+import { languageCompartment, preferencesCompartment, preferencesExtension, type EditorPreferences } from "./editor-setup";
 
 export type CloseDecision = "save" | "discard" | "cancel";
 
@@ -173,9 +173,10 @@ export class EditorGroup {
         return true;
     }
 
-    setWordWrap(enabled: boolean): void {
+    setPreferences(preferences: EditorPreferences): void {
+        const effects = preferencesCompartment.reconfigure(preferencesExtension(preferences));
         for (const tab of this.tabs) {
-            this.applyToTab(tab, { effects: wrapCompartment.reconfigure(wrapExtension(enabled)) });
+            this.applyToTab(tab, { effects });
         }
     }
 
