@@ -134,7 +134,17 @@ jobs:
         if: steps.windows-cert.outputs.thumbprint != ''
         shell: pwsh
         run: |
-          $files = @(Get-Item src-tauri/target/release/syntext.exe) + @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe)
+          # Checks the installer and the app inside it, which is what ends up on the user's PC.
+          $installers = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe)
+          $contents = Join-Path $env:RUNNER_TEMP 'installer-contents'
+          foreach ($installer in $installers) {
+            7z x -y "-o$contents" $installer.FullName | Out-Null
+          }
+          $files = $installers + @(Get-ChildItem $contents -Recurse -Filter syntext.exe)
+          if ($files.Count -le $installers.Count) {
+            Write-Output "::error::Could not find syntext.exe inside the installer."
+            exit 1
+          }
           $unsigned = 0
           foreach ($file in $files) {
             $signature = Get-AuthenticodeSignature $file.FullName
