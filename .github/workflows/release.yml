@@ -17,6 +17,10 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
+      release_tag:
+        description: Publish a GitHub Release for this existing tag, such as v0.1.0, built from the tag's code. Leave empty to only build.
+        type: string
+        default: ""
       test_signing:
         description: Sign with throwaway test keys where real ones are missing, to check the signing steps
         type: boolean
@@ -35,7 +39,9 @@ env:
   JAVA_VERSION: 17
   ANDROID_NDK_VERSION: 27.2.12479018
   ANDROID_BUILD_TOOLS_VERSION: 35.0.0
-  TEST_SIGNING: ${{ github.event_name == 'workflow_dispatch' && inputs.test_signing }}
+  # The tag being released: the pushed tag, or the one named when the workflow is run by hand.
+  RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+  TEST_SIGNING: ${{ github.event_name == 'workflow_dispatch' && inputs.test_signing && inputs.release_tag == '' }}
 
 jobs:
   desktop:
@@ -47,14 +53,11 @@ jobs:
           - name: Linux
             os: ubuntu-22.04
             bundles: deb,appimage
-            outputs: |
-              src-tauri/target/release/bundle/deb/*.deb
-              src-tauri/target/release/bundle/appimage/*.AppImage
+            outputs: src-tauri/target/release/bundle/deb/*.deb src-tauri/target/release/bundle/appimage/*.AppImage
           - name: Windows
             os: windows-latest
             bundles: nsis
-            outputs: |
-              src-tauri/target/release/bundle/nsis/*.exe
+            outputs: src-tauri/target/release/bundle/nsis/*.exe
     runs-on: ${{ matrix.os }}
     env:
       WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
@@ -64,6 +67,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - name: Install Linux system libraries
         if: runner.os == 'Linux'
@@ -157,10 +162,23 @@ jobs:
             exit 1
           }
 
+      # Flat, so the release gets plain files rather than the bundle folders.
+      - name: Collect the installers
+        run: |
+          shopt -s nullglob
+          files=(${{ matrix.outputs }})
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::No installers were found."
+            exit 1
+          fi
+          mkdir -p dist
+          cp "${files[@]}" dist/
+          ls -l dist
+
       - uses: actions/upload-artifact@v7
         with:
           name: syntext-${{ matrix.name }}
-          path: ${{ matrix.outputs }}
+          path: dist/*
           if-no-files-found: error
 
   android:
@@ -194,6 +212,8 @@ jobs:
           echo "The APK will be signed with the $signing key."
 
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - uses: actions/setup-node@v7
         with:
@@ -244,13 +264,13 @@ jobs:
             printf '%s' "$SECRET_KEYSTORE_BASE64" | base64 --decode > "$keystore"
             export STORE_PASS="$SECRET_KEYSTORE_PASSWORD" KEY_PASS="$SECRET_KEY_PASSWORD"
             alias="$SECRET_KEY_ALIAS"
-            output="dist-android/Syntext_${GITHUB_REF_NAME}_android.apk"
+            output="dist-android/Syntext_${RELEASE_TAG:-$GITHUB_REF_NAME}_android.apk"
           else
             export STORE_PASS=test-only KEY_PASS=test-only
             alias=test
             keytool -genkeypair -noprompt -keystore "$keystore" -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
               -alias "$alias" -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Syntext test signing"
-            output="dist-android/Syntext_${GITHUB_REF_NAME}_android-test-signed.apk"
+            output="dist-android/Syntext_${RELEASE_TAG:-$GITHUB_REF_NAME}_android-test-signed.apk"
           fi
           mkdir -p dist-android
           "$tools/zipalign" -f -p 4 "$unsigned" "${RUNNER_TEMP}/aligned.apk"
@@ -267,7 +287,7 @@ jobs:
           npm run tauri -- android build --apk --debug
           built=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-debug.apk' | head -n 1)
           mkdir -p dist-android
-          cp "$built" "dist-android/Syntext_${GITHUB_REF_NAME}_android-debug.apk"
+          cp "$built" "dist-android/Syntext_${RELEASE_TAG:-$GITHUB_REF_NAME}_android-debug.apk"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -321,7 +341,7 @@ jobs:
 
   publish:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref_type == 'tag' || inputs.release_tag != ''
     needs: [desktop, android, checksums]
     runs-on: ubuntu-latest
     permissions:
@@ -362,13 +382,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --title "Syntext ${GITHUB_REF_NAME}" --notes-file release-notes.md
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" >/dev/null; then
+            echo "::error::The tag ${RELEASE_TAG} does not exist. Push it first."
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Syntext ${RELEASE_TAG}" --notes-file release-notes.md
           else
-            gh release create "$GITHUB_REF_NAME" artifacts/* \
+            gh release create "$RELEASE_TAG" artifacts/* \
               --repo "$GITHUB_REPOSITORY" \
-              --title "Syntext ${GITHUB_REF_NAME}" \
+              --verify-tag \
+              --title "Syntext ${RELEASE_TAG}" \
               --notes-file release-notes.md
           fi
