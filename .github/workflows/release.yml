@@ -171,14 +171,15 @@ jobs:
             echo "::error::No installers were found."
             exit 1
           fi
-          mkdir -p dist
-          cp "${files[@]}" dist/
-          ls -l dist
+          # Not dist/, which holds the built frontend.
+          mkdir -p release-files
+          cp "${files[@]}" release-files/
+          ls -l release-files
 
       - uses: actions/upload-artifact@v7
         with:
           name: syntext-${{ matrix.name }}
-          path: dist/*
+          path: release-files/*
           if-no-files-found: error
 
   android:
