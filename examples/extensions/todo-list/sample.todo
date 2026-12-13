@@ -1,0 +1,10 @@
+# Open this file after installing the extension to see it at work.
+
+Groceries:
+    - [ ] Oat milk @shop
+    - [x] Coffee beans
+    - [ ] Bread !! 2026-01-31
+
+Syntext:
+    - [ ] Write my first extension @dev !!!
+    - [ ] Try Ctrl+Alt+X on this line

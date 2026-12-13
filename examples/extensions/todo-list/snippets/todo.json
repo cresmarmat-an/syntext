@@ -1,0 +1,17 @@
+{
+  "Task": {
+    "prefix": ["task", "-"],
+    "body": ["- [ ] ${1:What needs doing}$0"],
+    "description": "An open task"
+  },
+  "Task with due date": {
+    "prefix": "due",
+    "body": ["- [ ] ${1:What needs doing} ${2:2026-01-31}$0"],
+    "description": "An open task with a due date"
+  },
+  "Section": {
+    "prefix": "section",
+    "body": ["${1:Section}:", "    - [ ] $0"],
+    "description": "A heading with its first task"
+  }
+}

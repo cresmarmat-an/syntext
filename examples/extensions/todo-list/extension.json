@@ -1,0 +1,63 @@
+{
+  "id": "example.todo-list",
+  "displayName": "Todo Lists",
+  "description": "Highlighting, snippets, a color theme, a file icon and commands for plain-text .todo files.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "main": "./main.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "todo",
+        "aliases": ["Todo"],
+        "extensions": [".todo"],
+        "filenames": ["TODO"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "todo",
+        "scopeName": "source.todo",
+        "path": "./syntaxes/todo.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "todo",
+        "path": "./snippets/todo.json"
+      }
+    ],
+    "themes": [
+      {
+        "id": "todo-dusk",
+        "label": "Todo Dusk",
+        "uiTheme": "dark",
+        "path": "./themes/todo-dusk.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "todo-icons",
+        "label": "Todo Icons",
+        "path": "./icons/todo-icons.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "example.todo-list.toggleTask",
+        "title": "Todo: Toggle Task Done"
+      },
+      {
+        "command": "example.todo-list.countTasks",
+        "title": "Todo: Count Open Tasks"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "example.todo-list.toggleTask",
+        "key": "mod+alt+x"
+      }
+    ]
+  }
+}

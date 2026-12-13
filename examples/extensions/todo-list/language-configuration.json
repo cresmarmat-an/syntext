@@ -1,0 +1,14 @@
+{
+  "comments": {
+    "lineComment": "#"
+  },
+  "autoClosingPairs": [
+    { "open": "[", "close": "]" },
+    { "open": "(", "close": ")" },
+    { "open": "\"", "close": "\"" }
+  ],
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*[^#\\s].*:\\s*$",
+    "decreaseIndentPattern": "^\\s*$"
+  }
+}

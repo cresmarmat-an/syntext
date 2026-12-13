@@ -1,0 +1,14 @@
+{
+  "iconDefinitions": {
+    "todo-file": { "iconPath": "./todo-file.svg" }
+  },
+  "fileExtensions": {
+    "todo": "todo-file"
+  },
+  "fileNames": {
+    "TODO": "todo-file"
+  },
+  "languageIds": {
+    "todo": "todo-file"
+  }
+}
