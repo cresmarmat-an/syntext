@@ -7,7 +7,7 @@ export function parseJsonc(text: string): unknown {
     return JSON.parse(stripJsonc(text));
 }
 
-export function stripJsonc(text: string): string {
+function stripJsonc(text: string): string {
     let output = "";
     let index = 0;
     const length = text.length;

@@ -15,7 +15,7 @@ export interface RegisteredGrammar extends GrammarContribution {
     extensionId: string;
 }
 
-export const PLAIN_TEXT_LANGUAGE_ID = "plaintext";
+const PLAIN_TEXT_LANGUAGE_ID = "plaintext";
 
 /*
     Merges language and grammar contributions from every enabled extension.

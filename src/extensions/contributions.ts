@@ -5,7 +5,7 @@
     in a sandboxed worker and can only provide the commands listed under "commands".
 */
 
-export const SUPPORTED_API_VERSION = 1;
+const SUPPORTED_API_VERSION = 1;
 export const MANIFEST_FILE_NAME = "extension.json";
 
 export interface LanguageContribution {
@@ -22,7 +22,6 @@ export interface GrammarContribution {
     language: string | null;
     scopeName: string;
     path: string;
-    embeddedLanguages: Record<string, string>;
     injectTo: string[];
 }
 
@@ -191,7 +190,6 @@ export function parseManifest(raw: unknown): ExtensionManifest {
                 language: reader.optionalString(item, "language", at),
                 scopeName: reader.requireString(item, "scopeName", at),
                 path: reader.requireString(item, "path", at),
-                embeddedLanguages: stringRecord(item["embeddedLanguages"]),
                 injectTo: reader.stringArray(item, "injectTo", at),
             })),
             themes: reader.objectList(contributes, "themes", where).map(({ item, where: at }) => ({
@@ -244,16 +242,4 @@ function validateCommands(manifest: ExtensionManifest, problems: string[]): void
             problems.push(`contributes.keybindings: "${binding.command}" is not listed under contributes.commands.`);
         }
     }
-}
-
-function stringRecord(value: unknown): Record<string, string> {
-    const result: Record<string, string> = {};
-    if (isObject(value)) {
-        for (const [key, entry] of Object.entries(value)) {
-            if (typeof entry === "string") {
-                result[key] = entry;
-            }
-        }
-    }
-    return result;
 }

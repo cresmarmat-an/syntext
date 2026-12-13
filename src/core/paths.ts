@@ -5,7 +5,7 @@
 
 const SEPARATOR_PATTERN = /[\\/]/;
 
-export function separatorOf(path: string): "/" | "\\" {
+function separatorOf(path: string): "/" | "\\" {
     return path.includes("\\") && !path.includes("/") ? "\\" : "/";
 }
 
@@ -55,10 +55,6 @@ export function relativePath(root: string, target: string): string {
         return target;
     }
     return rest.slice(1);
-}
-
-export function isInside(root: string, target: string): boolean {
-    return relativePath(root, target) !== target || trimTrailingSeparators(root) === trimTrailingSeparators(target);
 }
 
 export function pathSegments(path: string): string[] {

@@ -25,11 +25,7 @@
       {
         "language": "html",
         "scopeName": "text.html.basic",
-        "path": "./syntaxes/html.tmLanguage.json",
-        "embeddedLanguages": {
-          "source.css": "css",
-          "source.js": "javascript"
-        }
+        "path": "./syntaxes/html.tmLanguage.json"
       }
     ]
   }

@@ -45,7 +45,7 @@ const DECLARATION_RULES: ReadonlyArray<{ prefixes: readonly string[]; kind: Symb
 // Grammars reuse entity.name.* for call sites and references; those are not declarations.
 const REFERENCE_MARKERS = ["call", "support.", "meta.type.annotation", "meta.return.type", "meta.type.parameters", "meta.parameters", "meta.import", "meta.export", "new.expr"];
 
-export function classifyScopes(scopes: readonly string[]): SymbolKind | null {
+function classifyScopes(scopes: readonly string[]): SymbolKind | null {
     const innermost = scopes[scopes.length - 1];
     if (innermost === undefined) {
         return null;

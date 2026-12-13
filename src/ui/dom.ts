@@ -34,7 +34,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, options: Elemen
     return element;
 }
 
-export function appendChildren(parent: Element, children: readonly Child[]): void {
+function appendChildren(parent: Element, children: readonly Child[]): void {
     for (const child of children) {
         if (child === null || child === undefined || child === false) {
             continue;
@@ -58,10 +58,6 @@ export function iconButton(options: IconButtonOptions): HTMLButtonElement {
         options.onClick(event);
     });
     return button;
-}
-
-export function clearChildren(element: Element): void {
-    element.replaceChildren();
 }
 
 export function formatBytes(bytes: number): string {

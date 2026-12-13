@@ -13,7 +13,7 @@ const STYLE_ELEMENT_ID = "syntext-token-colors";
 const HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;
 
 // One rule per color in the theme's color map; tokens reference colors by index.
-export function tokenStylesheet(colorMap: readonly string[]): string {
+function tokenStylesheet(colorMap: readonly string[]): string {
     const rules: string[] = [];
     colorMap.forEach((color, index) => {
         if (index > 0 && HEX_COLOR.test(color)) {
