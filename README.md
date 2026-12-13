@@ -89,10 +89,14 @@ The release workflow then builds a `.deb`, an AppImage, a Windows installer and 
 APK, and attaches them to a GitHub Release for that tag. Running the workflow by hand from
 the Actions tab builds the same files without publishing them.
 
-### Signing the Android APK
+### Signing
 
-Without signing secrets the APK is debug-signed: it installs, but a later build signed with a
-real key cannot update it. To sign releases, create a keystore once and keep it safe:
+Every release includes a `SHA256SUMS` file. Signing is set up through repository secrets under
+Settings, Secrets and variables, Actions. Each platform signs only when its secrets are present.
+
+**Android.** Without a key the APK is debug-signed: it installs, but a later build signed with
+a real key cannot update it, so the old version has to be uninstalled first. Create a keystore
+once and keep it safe, because losing it means you can never ship updates to the same app:
 
 ```sh
 keytool -genkeypair -v -keystore syntext-release.keystore -alias syntext \
@@ -100,14 +104,33 @@ keytool -genkeypair -v -keystore syntext-release.keystore -alias syntext \
 base64 -w 0 syntext-release.keystore > keystore.txt
 ```
 
-Then add these repository secrets under Settings, Secrets and variables, Actions:
-
 | Secret | Value |
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64` | The contents of `keystore.txt` |
 | `ANDROID_KEYSTORE_PASSWORD` | The keystore password |
 | `ANDROID_KEY_ALIAS` | `syntext`, or the alias you chose |
 | `ANDROID_KEY_PASSWORD` | The key password |
+
+**Windows.** Without a certificate the installer is unsigned and Windows warns about an unknown
+publisher. To sign it, get a code-signing certificate issued in your name by a certificate
+authority, export it as a `.pfx` file, and add:
+
+| Secret | Value |
+| --- | --- |
+| `WINDOWS_CERTIFICATE` | The `.pfx` file, base64-encoded |
+| `WINDOWS_CERTIFICATE_PASSWORD` | The `.pfx` password |
+
+**Linux and checksums.** To sign `SHA256SUMS` with your GPG key, so people can check that the
+files came from you, add your armored secret key. The release then also carries
+`SHA256SUMS.asc` and the public key as `syntext-signing-key.asc`.
+
+| Secret | Value |
+| --- | --- |
+| `GPG_PRIVATE_KEY` | The output of `gpg --armor --export-secret-keys <key id>` |
+| `GPG_PASSPHRASE` | The key's passphrase, if it has one |
+
+To check the signing steps without real keys, run the Release workflow by hand with **Sign
+with throwaway test keys** turned on.
 
 ## License
 

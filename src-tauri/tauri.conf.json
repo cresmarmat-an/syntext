@@ -39,6 +39,8 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
+    "publisher": "Cresmar Mat-an",
+    "copyright": "Copyright 2026 Cresmar Mat-an",
     "shortDescription": "A cross-platform code editor",
     "longDescription": "Syntext is a code editor for Linux, Windows and Android with dockable panels, syntax highlighting, search and replace, code navigation and self-made extensions.",
     "icon": [
