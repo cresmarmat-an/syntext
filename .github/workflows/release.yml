@@ -4,8 +4,8 @@
 #
 # Signing secrets, all read from the repository's Actions secrets:
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-#     Optional. Without them the APK is debug-signed, and a later build signed with a real
-#     key cannot update it in place.
+#     Optional. Without them the APK is signed with a new debug key on every run, so no
+#     release can update the previous one in place.
 #   WINDOWS_CERTIFICATE, WINDOWS_CERTIFICATE_PASSWORD
 #     Optional. A base64 .pfx code-signing certificate; without it the installer is unsigned.
 #   GPG_PRIVATE_KEY, GPG_PASSPHRASE
@@ -207,7 +207,7 @@ jobs:
             signing=test
           else
             signing=debug
-            echo "::warning::No Android signing key, so the APK is debug-signed. Installing a later build signed with a real key will need an uninstall first."
+            echo "::warning::No Android signing key, so the APK is debug-signed. Installing the next release will need an uninstall first."
           fi
           echo "SIGNING=$signing" >> "$GITHUB_ENV"
           echo "The APK will be signed with the $signing key."
@@ -249,8 +249,10 @@ jobs:
           npm run tauri -- android init --ci
           npx tauri icon assets/brand/app-icon.png
 
+      # Always an optimized release build. Without a key it is signed with a standard Android
+      # debug key made for this run, so each such build has a different key and cannot update
+      # the last one in place.
       - name: Build and sign the release APK
-        if: env.SIGNING != 'debug'
         run: |
           npm run tauri -- android build --apk
           unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk' | head -n 1)
@@ -261,18 +263,30 @@ jobs:
           fi
           tools="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}"
           keystore="${RUNNER_TEMP}/signing.keystore"
-          if [ "$SIGNING" = release ]; then
-            printf '%s' "$SECRET_KEYSTORE_BASE64" | base64 --decode > "$keystore"
-            export STORE_PASS="$SECRET_KEYSTORE_PASSWORD" KEY_PASS="$SECRET_KEY_PASSWORD"
-            alias="$SECRET_KEY_ALIAS"
-            output="dist-android/Syntext_${RELEASE_TAG:-$GITHUB_REF_NAME}_android.apk"
-          else
-            export STORE_PASS=test-only KEY_PASS=test-only
-            alias=test
-            keytool -genkeypair -noprompt -keystore "$keystore" -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
-              -alias "$alias" -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Syntext test signing"
-            output="dist-android/Syntext_${RELEASE_TAG:-$GITHUB_REF_NAME}_android-test-signed.apk"
-          fi
+          name="Syntext_${RELEASE_TAG:-$GITHUB_REF_NAME}"
+          case "$SIGNING" in
+            release)
+              printf '%s' "$SECRET_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+              export STORE_PASS="$SECRET_KEYSTORE_PASSWORD" KEY_PASS="$SECRET_KEY_PASSWORD"
+              alias="$SECRET_KEY_ALIAS"
+              output="dist-android/${name}_android.apk"
+              ;;
+            test)
+              export STORE_PASS=test-only KEY_PASS=test-only
+              alias=test
+              keytool -genkeypair -noprompt -keystore "$keystore" -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+                -alias "$alias" -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Syntext test signing"
+              output="dist-android/${name}_android-test-signed.apk"
+              ;;
+            debug)
+              # The same settings Android's own tools use for a debug keystore.
+              export STORE_PASS=android KEY_PASS=android
+              alias=androiddebugkey
+              keytool -genkeypair -noprompt -keystore "$keystore" -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+                -alias "$alias" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+              output="dist-android/${name}_android-debug.apk"
+              ;;
+          esac
           mkdir -p dist-android
           "$tools/zipalign" -f -p 4 "$unsigned" "${RUNNER_TEMP}/aligned.apk"
           "$tools/apksigner" sign --ks "$keystore" --ks-pass env:STORE_PASS \
@@ -280,15 +294,7 @@ jobs:
             --out "$output" "${RUNNER_TEMP}/aligned.apk"
           rm -f "$keystore" "${RUNNER_TEMP}/aligned.apk"
           "$tools/apksigner" verify --print-certs "$output" | grep 'certificate DN'
-
-      # It installs, but a build signed with a real key cannot update it in place.
-      - name: Build debug-signed APK
-        if: env.SIGNING == 'debug'
-        run: |
-          npm run tauri -- android build --apk --debug
-          built=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-debug.apk' | head -n 1)
-          mkdir -p dist-android
-          cp "$built" "dist-android/Syntext_${RELEASE_TAG:-$GITHUB_REF_NAME}_android-debug.apk"
+          ls -l dist-android
 
       - uses: actions/upload-artifact@v7
         with:
@@ -368,7 +374,7 @@ jobs:
             if ls artifacts/*android-debug.apk >/dev/null 2>&1; then
               echo
               echo "> [!WARNING]"
-              echo "> The Android app in this release is debug-signed. A future release signed with the project's own key cannot update it in place: uninstall this version first, which removes the app's settings."
+              echo "> The Android app in this release is debug-signed. The next release cannot update it in place: uninstall this version first, which removes the app's settings."
             fi
             if [ -z "$WINDOWS_CERTIFICATE" ]; then
               echo

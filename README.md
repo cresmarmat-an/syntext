@@ -94,8 +94,8 @@ the Actions tab builds the same files without publishing them.
 Every release includes a `SHA256SUMS` file. Signing is set up through repository secrets under
 Settings, Secrets and variables, Actions. Each platform signs only when its secrets are present.
 
-**Android.** Without a key the APK is debug-signed: it installs, but a later build signed with
-a real key cannot update it, so the old version has to be uninstalled first. Create a keystore
+**Android.** Without a key the APK is debug-signed with a new key on every build: it installs,
+but no later release can update it, so the old version has to be uninstalled first. Create a keystore
 once and keep it safe, because losing it means you can never ship updates to the same app:
 
 ```sh
