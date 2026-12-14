@@ -9,6 +9,31 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+### Added
+
+- Android: Open Folder opens any folder in the phone's storage. The first time, Syntext
+  explains why it needs All files access and then opens Android's setting for it. Without it,
+  the app's own Syntext folder still works.
+- Open with Syntext: file managers on Windows, Linux and Android offer Syntext for text and
+  code files such as .txt, .md, .json, .js, .ts, .py, .rs, .lua and .luau. Syntext is added to
+  the list without becoming the default app. The file opens together with its folder.
+- On Android, a file another app shares with Syntext opens as a copy in the Opened files
+  folder when Syntext cannot reach the original, and Syntext says so.
+- Updates: once a day Syntext checks the GitHub Releases page and asks before installing a
+  newer version. The Windows installer, the AppImage and the .deb update themselves and
+  restart, the Android app downloads the new APK and opens Android's installer, and builds
+  without update files open the release page. Check for Updates in the command palette
+  checks right away, and Settings, Updates turns the daily check off.
+- Holding a title bar button on Android shows its name.
+
+### Changed
+
+- Clearer title bar icons: the command palette is a lightning bolt, the Files panel is a
+  folder with its tree of files, and Settings is a gear. Each button names itself when you
+  hover over it.
+- Syntext is described as a lightweight text editor.
+- The release steps in the README use YOUR_TAG instead of a fixed version.
+
 ## [0.1.1] - 2026-12-14
 
 ### Added

@@ -32,7 +32,7 @@
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob:",
         "font-src": "'self' data:",
-        "connect-src": "'self' ipc: http://ipc.localhost"
+        "connect-src": "'self' ipc: http://ipc.localhost https://api.github.com"
       }
     }
   },
@@ -42,8 +42,8 @@
     "category": "DeveloperTool",
     "publisher": "Cresmar Mat-an",
     "copyright": "Copyright 2026 Cresmar Mat-an",
-    "shortDescription": "A cross-platform code editor",
-    "longDescription": "Syntext is a code editor for Linux, Windows and Android with dockable panels, syntax highlighting, search and replace, code navigation and self-made extensions.",
+    "shortDescription": "A lightweight text editor",
+    "longDescription": "Syntext is a lightweight text editor for Linux, Windows and Android, with syntax highlighting, search and replace, dockable panels and extensions you write yourself.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -55,7 +55,8 @@
       "nsis": {
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
-        "sidebarImage": "icons/nsis-sidebar.bmp"
+        "sidebarImage": "icons/nsis-sidebar.bmp",
+        "installerHooks": "windows/file-associations.nsh"
       }
     }
   }

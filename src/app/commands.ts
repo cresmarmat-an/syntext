@@ -7,7 +7,7 @@ import type { ExtensionService } from "../extensions/extension-service";
 import type { ExtensionHost } from "../extensions/host/extension-host";
 import type { Shell } from "../shell/shell";
 import type { FilesPanel } from "../ui/panels/files-panel";
-import { showPrompt } from "../ui/modal";
+import { showChoice, showPrompt } from "../ui/modal";
 import type { SettingsView } from "../ui/settings/settings-view";
 import type { DocumentManager } from "../workspace/document-manager";
 import type { WorkspaceService } from "../workspace/workspace-service";
@@ -153,6 +153,9 @@ async function newFile(context: CommandContext): Promise<void> {
 }
 
 async function pickAndOpenFolder(context: CommandContext): Promise<void> {
+    if (!(await ensureStorageAccess(context))) {
+        return;
+    }
     const path = await context.workspace.pickFolder();
     if (path !== null) {
         await context.openFolder(path);
@@ -160,14 +163,45 @@ async function pickAndOpenFolder(context: CommandContext): Promise<void> {
 }
 
 /*
+    Android lets Syntext read folders outside its own storage only after the user turns on
+    All files access, so Syntext explains why before Android shows its settings page.
+*/
+export async function ensureStorageAccess(context: Pick<CommandContext, "workspace" | "notify">): Promise<boolean> {
+    const storage = context.workspace.storage;
+    if (!storage.required || (await storage.granted())) {
+        return true;
+    }
+    const proceed = await showChoice(
+        "Allow access to your files?",
+        "To open and save folders in your phone's storage, Syntext needs the All files access permission. Android shows its settings next: turn on access for Syntext, then come back.",
+        [
+            { label: "Not Now", value: false },
+            { label: "Continue", value: true, kind: "primary" },
+        ],
+        false,
+    );
+    if (!proceed) {
+        return false;
+    }
+    if (await storage.request()) {
+        return true;
+    }
+    context.notify("Syntext can only open its own Syntext folder until All files access is turned on.", "warning");
+    return false;
+}
+
+async function pickAndOpenFile(context: CommandContext): Promise<void> {
+    const path = await context.workspace.pickFile();
+    if (path !== null) {
+        await openFileWithFolder(context, path);
+    }
+}
+
+/*
     A file inside the open folder opens as a tab. Any other file opens with its own folder,
     since file access is limited to the open folder.
 */
-async function pickAndOpenFile(context: CommandContext): Promise<void> {
-    const path = await context.workspace.pickFile();
-    if (path === null) {
-        return;
-    }
+export async function openFileWithFolder(context: Pick<CommandContext, "workspace" | "editors" | "openFolder">, path: string): Promise<void> {
     const root = context.workspace.root;
     if (root !== null && isSameOrInside(root, path)) {
         await context.editors.openFile(path);

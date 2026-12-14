@@ -14,6 +14,8 @@ interface AppState {
     disabledExtensions: string[];
     // Shortcuts the user changed, by command id; an empty string removes the shortcut.
     keybindings: Record<string, string>;
+    // When Syntext last looked for a new release, in milliseconds since 1970; 0 means never.
+    lastUpdateCheck: number;
 }
 
 export type SettingsData = UserSettings & AppState;
@@ -24,7 +26,7 @@ const MAX_KEYBINDING_LENGTH = 64;
 const STORAGE_KEY = "syntext.settings.v1";
 
 function defaultSettings(): SettingsData {
-    return { ...defaultUserSettings(), recentFolders: [], openFiles: {}, dockLayout: null, disabledExtensions: [], keybindings: {} };
+    return { ...defaultUserSettings(), recentFolders: [], openFiles: {}, dockLayout: null, disabledExtensions: [], keybindings: {}, lastUpdateCheck: 0 };
 }
 
 // User preferences, kept in the webview's local storage.
@@ -99,7 +101,12 @@ function readSettings(storage: Storage): SettingsData {
         dockLayout: stored["dockLayout"] ?? null,
         disabledExtensions: stringList(stored["disabledExtensions"]),
         keybindings: parseKeybindingOverrides(stored["keybindings"]),
+        lastUpdateCheck: parseTimestamp(stored["lastUpdateCheck"]),
     };
+}
+
+function parseTimestamp(value: unknown): number {
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
 function stringList(value: unknown): string[] {

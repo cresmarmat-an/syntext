@@ -27,12 +27,21 @@ export interface DeleteReport {
     trashed: boolean;
 }
 
+export interface StorageAccess {
+    // True where folders outside the app need the user's permission first (Android).
+    readonly required: boolean;
+    granted(): Promise<boolean>;
+    // Opens the system's permission screen. Resolves with whether access was granted.
+    request(): Promise<boolean>;
+}
+
 export interface WorkspaceBackend {
     // Folder a phone opens by default, inside the app's own storage. Null on desktop.
     defaultWorkspace(): Promise<string | null>;
     // Validates the folder and makes it the root every other call is confined to.
     openWorkspace(path: string): Promise<string>;
     pickFolder(): Promise<string | null>;
+    readonly storage: StorageAccess;
     // False where no file picker can return a readable path (phones, the browser preview).
     readonly canPickFiles: boolean;
     // Native file picker starting in `startFolder`. Null when cancelled or unavailable.
@@ -109,10 +118,45 @@ export interface Dialogs {
     confirm(message: string, title: string): Promise<boolean>;
 }
 
+// A file the system asked Syntext to open, as "Open with" or a double click.
+export interface OpenRequest {
+    path: string;
+    // True when Syntext opened a copy because the original was out of its reach (Android).
+    copied: boolean;
+    // True when storage access would let Syntext edit the original instead of a copy.
+    needsAccess: boolean;
+}
+
+/*
+    How this build installs updates: the signed updater ("native"), the Android installer
+    ("apk"), or only by opening the release page for an unsigned desktop build.
+*/
+export type UpdateInstaller = "native" | "apk" | "releasePage";
+
+export interface UpdateSupport {
+    currentVersion: string;
+    // "owner/name" of the GitHub repository releases come from, or null when the build names none.
+    repository: string | null;
+    installer: UpdateInstaller;
+}
+
+export interface SystemBackend {
+    // The file the system passed to Syntext, once; null when there is none.
+    takeOpenRequest(): Promise<OpenRequest | null>;
+    // Null where Syntext cannot update itself (the browser preview).
+    updateSupport(): Promise<UpdateSupport | null>;
+    // Installs the newest signed release and restarts. False when the release has no update for this system.
+    installNativeUpdate(): Promise<boolean>;
+    // Downloads a release APK and opens Android's installer for it.
+    installApkUpdate(url: string, fileName: string): Promise<void>;
+    openReleasePage(url: string): Promise<void>;
+}
+
 export interface Backend {
     workspace: WorkspaceBackend;
     extensions: ExtensionBackend;
     terminal: TerminalBackend;
     window: WindowControls;
     dialogs: Dialogs;
+    system: SystemBackend;
 }

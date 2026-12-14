@@ -10,7 +10,7 @@ import { SymbolService } from "../editor/symbol-service";
 import { TextMateEngine, type GrammarProvider } from "../editor/textmate/engine";
 import { errorMessage, ExtensionService } from "../extensions/extension-service";
 import { ExtensionHost, type ExtensionHostEditor } from "../extensions/host/extension-host";
-import type { Backend } from "../platform/backend";
+import type { Backend, OpenRequest } from "../platform/backend";
 import { createMemoryBackend } from "../platform/memory-backend";
 import { detectPlatform, type PlatformInfo } from "../platform/platform";
 import { createTauriBackend } from "../platform/tauri-backend";
@@ -36,11 +36,12 @@ import { DocumentManager } from "../workspace/document-manager";
 import type { DocumentSession } from "../workspace/document-session";
 import { WorkspaceService } from "../workspace/workspace-service";
 import { CommandRegistry } from "./command-registry";
-import { registerBuiltinCommands, registerExtensionCommands, type CommandContext } from "./commands";
+import { openFileWithFolder, registerBuiltinCommands, registerExtensionCommands, type CommandContext } from "./commands";
 import { OpenFilesTracker } from "./open-files-tracker";
 import { QuickOpen } from "./quick-open";
 import { Settings } from "./settings";
 import { ThemeService } from "./theme-service";
+import { UpdateService } from "./update-service";
 
 // Shortcuts that still reach Syntext while a terminal has focus; every other key goes to the shell.
 const TERMINAL_PASSTHROUGH_COMMANDS = new Set(["workbench.commandPalette", "workbench.commandPaletteAlternate", "view.toggleTerminal", "view.toggleExtensions", "view.showSearch"]);
@@ -122,13 +123,25 @@ export async function startApp(root: HTMLElement): Promise<void> {
         reportError("Installed extensions could not be loaded.", error);
     }
     await themes.applyAll();
-    // Languages come from extensions, so the last session's files reopen once those are loaded.
-    await workbench.reopenLastFolder();
+    // Languages come from extensions, so files open once those are loaded.
+    if (!(await workbench.openRequestedFile())) {
+        await workbench.reopenLastFolder();
+    }
+    void workbench.updates.checkOnLaunch();
+    // Android hands a running app new files by bringing it back to the front.
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+            void workbench.openRequestedFile();
+        }
+    });
 }
 
 interface Workbench {
     // Opens the most recent folder and its files, or stays on the welcome screen if it is gone.
     reopenLastFolder(): Promise<void>;
+    // Opens a file the system passed to Syntext ("Open with"). Resolves false when there was none.
+    openRequestedFile(): Promise<boolean>;
+    updates: UpdateService;
 }
 
 function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): Workbench {
@@ -233,6 +246,8 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
     });
     const context: CommandContext = { commands, settings, settingsView, workspace, documents, editors, extensions, quickOpen, shell, files, definitions, openFolder, notify };
     registerBuiltinCommands(context);
+    const updates = new UpdateService({ system: backend.system, settings, notify, confirmRestart: () => confirmQuit(documents, reportError) });
+    commands.register({ id: "help.checkForUpdates", title: "Check for Updates", category: "Help", run: () => updates.checkNow() });
 
     const host = new ExtensionHost(extensions, extensionHostEditor(editors, notify));
     host.onDidFail.on(({ extensionId, message }) => notify(`${extensionId} stopped: ${message}`, "error"));
@@ -242,7 +257,7 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         extensionCommands = registerExtensionCommands(commands, extensions, host, notify);
     });
 
-    const titlebar = new Titlebar({ commands, workspace, editors, window: backend.window, shell });
+    const titlebar = new Titlebar({ commands, workspace, editors, window: backend.window, shell, showHint: platform.mobile ? (text) => notify(text) : null });
     const welcome = new WelcomeView({ settings, commands, openFolder, mobile: platform.mobile });
     main.append(welcome.element, shell.element);
     workbench.append(titlebar.element, main);
@@ -278,7 +293,30 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         return confirmQuit(documents, reportError);
     });
 
+    const openRequest = async (request: OpenRequest): Promise<void> => {
+        await openFileWithFolder({ workspace, editors, openFolder }, request.path);
+        if (request.needsAccess) {
+            notify("Syntext opened a copy of this file. Turn on All files access with Open Folder to edit the original.", "warning");
+        } else if (request.copied) {
+            notify("Syntext opened a copy of this file, kept in the Opened files folder.", "info");
+        }
+    };
+
     return {
+        updates,
+        openRequestedFile: async () => {
+            try {
+                const request = await backend.system.takeOpenRequest();
+                if (request === null) {
+                    return false;
+                }
+                await openRequest(request);
+                return true;
+            } catch (error: unknown) {
+                reportError("The file could not be opened.", error);
+                return false;
+            }
+        },
         reopenLastFolder: async () => {
             const last = settings.get("recentFolders")[0];
             if (last !== undefined && workspace.root === null) {

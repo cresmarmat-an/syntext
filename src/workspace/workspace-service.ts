@@ -1,6 +1,6 @@
 import { Emitter } from "../core/emitter";
 import { basename, dirname, joinPath, validateEntryName } from "../core/paths";
-import type { CopyReport, DeleteReport, DirEntry, WorkspaceBackend } from "../platform/backend";
+import type { CopyReport, DeleteReport, DirEntry, StorageAccess, WorkspaceBackend } from "../platform/backend";
 import type { Settings } from "../app/settings";
 import { compileNameMatcher, isHiddenPath, type NameMatcher } from "../core/name-pattern";
 
@@ -69,6 +69,10 @@ export class WorkspaceService {
 
     pickFolder(): Promise<string | null> {
         return this.backend.pickFolder();
+    }
+
+    get storage(): StorageAccess {
+        return this.backend.storage;
     }
 
     get canPickFiles(): boolean {

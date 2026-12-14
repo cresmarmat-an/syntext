@@ -13,12 +13,12 @@
   <a href="https://github.com/cresmarmat-an/syntext/releases/latest"><img src="https://img.shields.io/github/v/release/cresmarmat-an/syntext?display_name=tag&sort=semver" alt="Latest release"></a>
 </p>
 
-Syntext is a code editor for Linux, Windows and Android, built from one codebase. On the
-desktop it runs in a frameless window with panels you can drag and dock anywhere; on a phone
-the same panels become tabs and bottom sheets, so the editor works the same way on both. It
-opens a folder and gives you fast syntax highlighting, search across your project, quick
-navigation and a built-in terminal, and you can teach it new languages, themes and commands
-with extensions you write yourself.
+Syntext is a lightweight text editor for Linux, Windows and Android, built from one codebase.
+It opens plain text the moment you need it, and colors and understands code when the file is
+code: syntax highlighting, search across a folder, quick navigation and, on the desktop, a
+built-in terminal. On the desktop it runs in a frameless window with panels you can drag and
+dock anywhere; on a phone the same panels become tabs and bottom sheets. You can teach it new
+languages, themes and commands with extensions you write yourself.
 
 ## Features
 
@@ -37,6 +37,12 @@ with extensions you write yourself.
   float or maximize panels, and reset the layout from the command palette; the layout is kept
   between sessions. On phones, panels open as tabs and bottom sheets.
 - **Terminal:** an integrated terminal running your shell (desktop only).
+- **Open with Syntext:** file managers on Windows, Linux and Android offer Syntext for text
+  and code files, without making it the default app.
+- **Phone storage:** on Android, Open Folder asks for All files access once, then opens any
+  folder in the phone's storage. The app's own Syntext folder works without it.
+- **Updates:** once a day Syntext checks the GitHub Releases page and asks before installing a
+  newer version. Turn it off under Settings, Updates.
 - **Extensions:** add languages, grammars, themes, icon themes, snippets and commands with
   extensions you write yourself. See [Writing Syntext extensions](docs/extensions.md).
 
@@ -67,6 +73,9 @@ npm run tauri android build    # build an APK and AAB
 ```
 
 The terminal is not available on Android, and extensions install from `.zip` files there.
+Opening folders outside the app uses the All files access permission. Google Play only allows
+that permission for some kinds of apps, so a Play Store release would need to use Android's
+folder picker instead; the APKs on the Releases page are not affected.
 
 ## Checks
 
@@ -82,11 +91,12 @@ cd src-tauri && cargo clippy --all-targets
 The CI workflow checks every push and pull request to `main` on Linux and Windows. To publish
 a release, set the new version in `package.json`, `src-tauri/tauri.conf.json` and
 `src-tauri/Cargo.toml`, rename the Unreleased section of [CHANGELOG.md](CHANGELOG.md) to the
-new version, commit, and push a matching tag:
+new version, commit, and push a matching tag. Replace `YOUR_TAG` with the new version
+number after a `v`, matching the version you set:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+git tag YOUR_TAG
+git push origin YOUR_TAG
 ```
 
 The release workflow then builds a `.deb`, an AppImage, a Windows installer and an Android
@@ -133,6 +143,26 @@ files came from you, add your armored secret key. The release then also carries
 | --- | --- |
 | `GPG_PRIVATE_KEY` | The output of `gpg --armor --export-secret-keys <key id>` |
 | `GPG_PASSPHRASE` | The key's passphrase, if it has one |
+
+**Updates.** For the Windows installer, the AppImage and the `.deb` to update themselves, each
+release needs update files signed with an updater key. Without these secrets the release
+still builds, and Syntext then offers to open the release page instead of installing. Create
+the key once, outside the repository, and keep it safe, because releases signed with a new key
+cannot update apps installed with the old one:
+
+```sh
+npx tauri signer generate -w "$HOME/.tauri/syntext.key"
+```
+
+| Secret | Value |
+| --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY` | The contents of `syntext.key` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password you chose, if any |
+| `TAURI_UPDATER_PUBKEY` | The contents of `syntext.key.pub` |
+
+On Android, Syntext downloads the new APK and opens Android's installer. That only updates the
+installed app when both are signed with the same Android key, so set the Android secrets above
+before relying on it.
 
 To check the signing steps without real keys, run the Release workflow by hand with **Sign
 with throwaway test keys** turned on.

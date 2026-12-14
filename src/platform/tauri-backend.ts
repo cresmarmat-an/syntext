@@ -6,14 +6,17 @@ import { ask, open } from "@tauri-apps/plugin-dialog";
 import type { SearchOptions } from "../core/text-search";
 import type {
     Backend,
+    OpenRequest,
     CopyReport,
     DeleteReport,
     DirEntry,
     ExtensionBackend,
     InstalledExtensionRecord,
     ResizeDirection,
+    SystemBackend,
     TerminalBackend,
     TerminalEvent,
+    UpdateSupport,
     WindowControls,
     WorkspaceBackend,
     WorkspaceSearchResult,
@@ -30,11 +33,17 @@ function createWorkspaceBackend(platform: PlatformInfo): WorkspaceBackend {
         defaultWorkspace: () => (platform.mobile ? invoke<string>("workspace_default_root") : Promise.resolve(null)),
         openWorkspace: (path) => invoke<string>("workspace_open", { path }),
         pickFolder: async () => {
+            // Android's picker answers with a folder path the Rust side has mapped from its tree URI.
             if (platform.mobile) {
-                return null;
+                return invoke<string | null>("storage_pick_folder");
             }
             const selected = await open({ directory: true, multiple: false, recursive: true, title: "Open Folder" });
             return typeof selected === "string" ? selected : null;
+        },
+        storage: {
+            required: platform.mobile,
+            granted: () => invoke<boolean>("storage_access"),
+            request: () => invoke<boolean>("storage_request_access"),
         },
         canPickFiles: !platform.mobile,
         pickFile: async (startFolder) => {
@@ -123,6 +132,16 @@ function createWindowControls(platform: PlatformInfo): WindowControls {
     };
 }
 
+function createSystemBackend(): SystemBackend {
+    return {
+        takeOpenRequest: () => invoke<OpenRequest | null>("app_take_open_request"),
+        updateSupport: () => invoke<UpdateSupport>("update_support"),
+        installNativeUpdate: () => invoke<boolean>("update_install_native"),
+        installApkUpdate: (url, fileName) => invoke<void>("update_install_apk", { url, fileName }),
+        openReleasePage: (url) => invoke<void>("update_open_release_page", { url }),
+    };
+}
+
 export function createTauriBackend(platform: PlatformInfo): Backend {
     return {
         workspace: createWorkspaceBackend(platform),
@@ -130,5 +149,6 @@ export function createTauriBackend(platform: PlatformInfo): Backend {
         terminal: createTerminalBackend(platform),
         window: createWindowControls(platform),
         dialogs: { confirm: (message, title) => ask(message, { title, kind: "warning" }) },
+        system: createSystemBackend(),
     };
 }

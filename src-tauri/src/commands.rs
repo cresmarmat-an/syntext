@@ -20,7 +20,7 @@ use crate::workspace::{path_to_string, Workspace};
 */
 
 // Folder inside the app's storage that phones open by default.
-const MOBILE_PROJECTS_FOLDER: &str = "Projects";
+pub(crate) const MOBILE_PROJECTS_FOLDER: &str = "Projects";
 
 type SharedWorkspace<'a> = State<'a, Arc<Workspace>>;
 type SharedExtensions<'a> = State<'a, Arc<ExtensionStore>>;

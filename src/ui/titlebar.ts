@@ -14,7 +14,12 @@ export interface TitlebarDependencies {
     editors: EditorArea;
     window: WindowControls;
     shell: Shell;
+    // Touch screens have no hover, so a long press shows the button's name through this instead.
+    showHint: ((text: string) => void) | null;
 }
+
+// How long a touch must be held to show a button's name instead of pressing it.
+const LONG_PRESS_MS = 500;
 
 // Each toggle's icon pictures the panel it opens, so the bar reads without text labels.
 const PANEL_TOGGLES: ReadonlyArray<{ kind: PanelKind; icon: IconName; label: string; command: string }> = [
@@ -39,6 +44,9 @@ export class Titlebar {
         const actions: Array<{ button: HTMLButtonElement; label: string; command: string }> = [];
         const action = (iconName: IconName, label: string, command: string): HTMLButtonElement => {
             const button = iconButton({ icon: icon(iconName), label, onClick: run(command) });
+            if (deps.showHint !== null) {
+                addLongPressHint(button, deps.showHint);
+            }
             actions.push({ button, label, command });
             return button;
         };
@@ -158,4 +166,44 @@ export class Titlebar {
         this.maximizeButton.setAttribute("aria-label", label);
         document.documentElement.classList.toggle("window-maximized", maximized);
     }
+}
+
+/*
+    Holding a button on a touch screen shows its name. The press that showed the name does not
+    also run the button.
+*/
+function addLongPressHint(button: HTMLButtonElement, showHint: (text: string) => void): void {
+    let timer: number | undefined;
+    let hintShown = false;
+    const cancel = (): void => {
+        window.clearTimeout(timer);
+        timer = undefined;
+    };
+    button.addEventListener("pointerdown", (event) => {
+        if (event.pointerType !== "touch") {
+            return;
+        }
+        hintShown = false;
+        cancel();
+        timer = window.setTimeout(() => {
+            hintShown = true;
+            showHint(button.title);
+        }, LONG_PRESS_MS);
+    });
+    for (const type of ["pointerup", "pointercancel", "pointerleave"] as const) {
+        button.addEventListener(type, cancel);
+    }
+    button.addEventListener(
+        "click",
+        (event) => {
+            if (hintShown) {
+                hintShown = false;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        },
+        { capture: true },
+    );
+    // Android would otherwise open the system's text selection menu on a held button.
+    button.addEventListener("contextmenu", (event) => event.preventDefault());
 }

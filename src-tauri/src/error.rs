@@ -43,6 +43,12 @@ pub enum AppError {
     Unsupported(&'static str),
     #[error("{0}")]
     Tauri(#[from] tauri::Error),
+    // Only the Android bridge reports device errors.
+    #[cfg(target_os = "android")]
+    #[error("{0}")]
+    Device(String),
+    #[error("{0}")]
+    Update(String),
     #[error("A background task stopped unexpectedly: {0}")]
     Background(String),
 }

@@ -1,0 +1,207 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": [
+          "txt",
+          "text",
+          "log"
+        ],
+        "name": "Text file",
+        "mimeType": "text/plain",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "log"
+        ],
+        "name": "Log file",
+        "mimeType": "text/x-log",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "md",
+          "markdown"
+        ],
+        "name": "Markdown document",
+        "mimeType": "text/markdown",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "json",
+          "jsonc"
+        ],
+        "name": "JSON file",
+        "mimeType": "application/json",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "xml"
+        ],
+        "name": "XML file",
+        "mimeType": "application/xml",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "html",
+          "htm"
+        ],
+        "name": "HTML document",
+        "mimeType": "text/html",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "css"
+        ],
+        "name": "CSS stylesheet",
+        "mimeType": "text/css",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "csv"
+        ],
+        "name": "CSV file",
+        "mimeType": "text/csv",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "js",
+          "mjs",
+          "cjs"
+        ],
+        "name": "JavaScript file",
+        "mimeType": "text/javascript",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "ts",
+          "tsx"
+        ],
+        "name": "TypeScript file",
+        "mimeType": "application/x-typescript",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "py"
+        ],
+        "name": "Python script",
+        "mimeType": "text/x-python",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "rs"
+        ],
+        "name": "Rust source",
+        "mimeType": "text/rust",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "go"
+        ],
+        "name": "Go source",
+        "mimeType": "text/x-go",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "c",
+          "h"
+        ],
+        "name": "C source",
+        "mimeType": "text/x-csrc",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "cpp",
+          "cc",
+          "hpp"
+        ],
+        "name": "C++ source",
+        "mimeType": "text/x-c++src",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "java"
+        ],
+        "name": "Java source",
+        "mimeType": "text/x-java",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "cs"
+        ],
+        "name": "C# source",
+        "mimeType": "text/x-csharp",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "lua",
+          "luau"
+        ],
+        "name": "Lua script",
+        "mimeType": "text/x-lua",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "sh",
+          "bash"
+        ],
+        "name": "Shell script",
+        "mimeType": "application/x-shellscript",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "yaml",
+          "yml"
+        ],
+        "name": "YAML file",
+        "mimeType": "application/x-yaml",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "toml"
+        ],
+        "name": "TOML file",
+        "mimeType": "application/toml",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "ini",
+          "cfg",
+          "conf"
+        ],
+        "name": "INI file",
+        "mimeType": "text/x-ini",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "sql"
+        ],
+        "name": "SQL file",
+        "mimeType": "application/sql",
+        "role": "Editor"
+      }
+    ]
+  }
+}

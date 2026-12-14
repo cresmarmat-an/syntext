@@ -8,8 +8,8 @@ export const DEFAULT_THEME_ID = "syntext-dark";
 export const MIN_FONT_SIZE = 10;
 export const MAX_FONT_SIZE = 28;
 
-export type SettingGroup = "Editor" | "Appearance" | "Files";
-export const SETTING_GROUPS: readonly SettingGroup[] = ["Editor", "Appearance", "Files"];
+export type SettingGroup = "Editor" | "Appearance" | "Files" | "Updates";
+export const SETTING_GROUPS: readonly SettingGroup[] = ["Editor", "Appearance", "Files", "Updates"];
 
 export type AutoSaveMode = "off" | "afterDelay" | "onFocusChange";
 export type LineEndingChoice = "lf" | "crlf";
@@ -33,6 +33,7 @@ export interface UserSettings {
     insertFinalNewline: boolean;
     newFileLineEnding: LineEndingChoice;
     hiddenEntries: string[];
+    checkForUpdates: boolean;
 }
 
 export type UserSettingKey = keyof UserSettings;
@@ -175,6 +176,15 @@ export const USER_SETTINGS: { readonly [K in UserSettingKey]: SettingDefinition<
         [".git", ".svn", ".hg", ".DS_Store", "Thumbs.db"],
         ".git\nnode_modules\n*.log",
         { maxItems: 100, maxLength: 200 },
+    ),
+    checkForUpdates: booleanSetting(
+        {
+            group: "Updates",
+            label: "Check for updates",
+            description: "Once a day, look for a newer Syntext release on GitHub and ask before installing it. Check for Updates in the command palette checks right away.",
+            keywords: ["update", "release", "version", "upgrade"],
+        },
+        true,
     ),
 };
 

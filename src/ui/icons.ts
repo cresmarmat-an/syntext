@@ -9,9 +9,11 @@ const ICON_PATHS = {
     file: '<path d="M6.5 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M13.5 3.5V8H18"/>',
     filePlus: '<path d="M6.5 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M13.5 3.5V8H18M11.5 11.5v5M9 14h5"/>',
     folderPlus: '<path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2h7.4a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/>',
-    files: '<path d="M8.5 3.5h6l4 4v9a1.5 1.5 0 0 1-1.5 1.5h-8.5A1.5 1.5 0 0 1 7 16.5v-11a2 2 0 0 1 1.5-2z"/><path d="M14.5 3.5v4h4M4.5 7.5v11a2 2 0 0 0 2 2h8"/>',
+    // Two stacked pages, for the Files panel.
+    files: '<path d="M5 17.5V4.5a1.5 1.5 0 0 1 1.5-1.5H13"/><path d="M9.5 7h5.5l4 4v8.5a1.5 1.5 0 0 1-1.5 1.5h-8a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 9.5 7z"/><path d="M15 7v4h4M11 14.5h5M11 17.5h5"/>',
     fileSearch: '<path d="M13 20.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5h7l4.5 4.5v3"/><path d="M13.5 3.5V8H18"/><circle cx="15.5" cy="15.5" r="3"/><path d="M17.7 17.7l2.3 2.3"/>',
-    commandPalette: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 8.5h17M7 12.5l2.5 2-2.5 2M11.5 16.5h5"/>',
+    // A lightning bolt for "run a command", so it cannot be mistaken for the terminal window.
+    commandPalette: '<path d="M13.5 3L5.5 13.5h6l-1.5 7.5 8.5-11h-6.2z"/>',
     search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
     replace: '<path d="M4 7.5h10.5M11.5 4.5l3 3-3 3M20 16.5H9.5M12.5 13.5l-3 3 3 3"/>',
     outline: '<path d="M4.5 6h2M9.5 6h10M7 12h2M11.5 12h8M7 18h2M11.5 18h8"/>',
@@ -32,7 +34,7 @@ const ICON_PATHS = {
     refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>',
     collapse: '<path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/>',
     command: '<path d="M9 9h6v6H9zM9 9V7a2 2 0 1 0-2 2zM15 9V7a2 2 0 1 1 2 2zM9 15v2a2 2 0 1 1-2-2zM15 15v2a2 2 0 1 0 2-2z"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4L6 18M18 18l-1.6-1.6M7.6 7.6L6 6"/>',
+    settings: '<path d="M18.2 9.9L20.4 10.4L20.4 13.6L18.2 14.1L17.9 14.9L19.1 16.8L16.8 19.1L14.9 17.9L14.1 18.2L13.6 20.4L10.4 20.4L9.9 18.2L9.1 17.9L7.2 19.1L4.9 16.8L6.1 14.9L5.8 14.1L3.6 13.6L3.6 10.4L5.8 9.9L6.1 9.1L4.9 7.2L7.2 4.9L9.1 6.1L9.9 5.8L10.4 3.6L13.6 3.6L14.1 5.8L14.9 6.1L16.8 4.9L19.1 7.2L17.9 9.1z"/><circle cx="12" cy="12" r="2.8"/>',
     panelBottom: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 14.5h17"/>',
     windowMinimize: '<path d="M6.5 12.5h11"/>',
     windowMaximize: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',

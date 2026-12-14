@@ -94,6 +94,7 @@ function createMemoryWorkspace(): WorkspaceBackend {
         defaultWorkspace: async () => ROOT,
         openWorkspace: async () => ROOT,
         pickFolder: async () => ROOT,
+        storage: { required: false, granted: async () => true, request: async () => true },
         canPickFiles: false,
         pickFile: async () => null,
         readDir: async (path) => childrenOf(path),
@@ -187,5 +188,12 @@ export function createMemoryBackend(): Backend {
             onCloseRequested: () => undefined,
         },
         dialogs: { confirm: async (message) => window.confirm(message) },
+        system: {
+            takeOpenRequest: async () => null,
+            updateSupport: async () => null,
+            installNativeUpdate: async () => false,
+            installApkUpdate: unsupported,
+            openReleasePage: unsupported,
+        },
     };
 }
