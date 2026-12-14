@@ -13,7 +13,8 @@ import type { DocumentManager } from "../workspace/document-manager";
 import type { WorkspaceService } from "../workspace/workspace-service";
 import type { CommandDefinition, CommandRegistry } from "./command-registry";
 import type { QuickOpen } from "./quick-open";
-import { MAX_FONT_SIZE, MIN_FONT_SIZE, type Settings } from "./settings";
+import { clampFontSize } from "./editor-zoom";
+import type { Settings } from "./settings";
 
 export interface CommandContext {
     commands: CommandRegistry;
@@ -53,6 +54,10 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "file.openRecentFolder", title: "Open Recent Folder", category: "File", run: () => quickOpen.pickRecentFolder() },
         { id: "file.openDefaultFolder", title: "Open Syntext Folder", category: "File", run: () => openDefaultFolder(context) },
         { id: "editor.close", title: "Close Editor", category: "View", keybinding: "mod+w", run: () => editors.closeActiveEditor() },
+        { id: "editor.next", title: "Show Next Editor", category: "View", keybinding: "ctrl+tab", run: () => editors.showRelativeEditor(1) },
+        { id: "editor.previous", title: "Show Previous Editor", category: "View", keybinding: "ctrl+shift+tab", run: () => editors.showRelativeEditor(-1) },
+        { id: "editor.nextAlternate", title: "Show Next Editor", category: "View", keybinding: "mod+pagedown", hidden: true, run: () => editors.showRelativeEditor(1) },
+        { id: "editor.previousAlternate", title: "Show Previous Editor", category: "View", keybinding: "mod+pageup", hidden: true, run: () => editors.showRelativeEditor(-1) },
         { id: "view.showExplorer", title: "Show Explorer", category: "View", keybinding: "mod+shift+e", run: () => shell.showFilesTab("explorer", true) },
         { id: "view.showSearch", title: "Search in Files", category: "View", keybinding: "mod+shift+f", run: () => showSearch(context) },
         { id: "view.showOutline", title: "Show Outline", category: "View", run: () => shell.showFilesTab("outline", true) },
@@ -60,7 +65,10 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "view.toggleExtensions", title: "Toggle Extensions Panel", category: "View", keybinding: "mod+shift+x", run: () => shell.togglePanel("extensions") },
         { id: "editor.toggleWordWrap", title: "Toggle Word Wrap", category: "View", keybinding: "alt+z", run: () => context.settings.set("wordWrap", !context.settings.get("wordWrap")) },
         { id: "view.zoomIn", title: "Increase Editor Font Size", category: "View", keybinding: "mod+=", run: () => changeFontSize(context, 1) },
+        // Ctrl++ for keyboards where plus needs Shift, and for the number pad's plus key.
+        { id: "view.zoomInAlternate", title: "Increase Editor Font Size", category: "View", keybinding: "mod+plus", hidden: true, run: () => changeFontSize(context, 1) },
         { id: "view.zoomOut", title: "Decrease Editor Font Size", category: "View", keybinding: "mod+-", run: () => changeFontSize(context, -1) },
+        { id: "view.resetZoom", title: "Reset Editor Font Size", category: "View", keybinding: "mod+0", run: () => context.settings.reset("fontSize") },
         { id: "preferences.openSettings", title: "Open Settings", category: "Preferences", keybinding: "mod+,", run: () => context.settingsView.open() },
         { id: "preferences.indentation", title: "Change Indentation", category: "Preferences", hidden: true, run: () => context.settingsView.open("indent") },
         { id: "preferences.colorTheme", title: "Color Theme", category: "Preferences", run: () => quickOpen.pickColorTheme() },
@@ -236,6 +244,5 @@ function showSearch(context: CommandContext): void {
 }
 
 function changeFontSize(context: CommandContext, delta: number): void {
-    const size = Math.min(Math.max(context.settings.get("fontSize") + delta, MIN_FONT_SIZE), MAX_FONT_SIZE);
-    context.settings.set("fontSize", size);
+    context.settings.set("fontSize", clampFontSize(context.settings.get("fontSize") + delta));
 }

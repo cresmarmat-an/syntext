@@ -26,6 +26,6 @@ export async function copyText(text: string): Promise<void> {
         }
     } finally {
         field.remove();
-        previousFocus?.focus();
+        previousFocus?.focus({ preventScroll: true });
     }
 }

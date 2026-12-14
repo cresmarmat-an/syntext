@@ -9,6 +9,38 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-14
+
+### Added
+
+- Zoom the editor text: Ctrl+mouse wheel, Ctrl+= and Ctrl+-, a pinch with two fingers on
+  Android, and Ctrl+0 to go back to the default size. The size is kept in Settings, and the
+  line at the top of the editor stays in place while you zoom.
+- Ctrl+Tab and Ctrl+Shift+Tab switch to the next and previous tab, as do Ctrl+PageDown and
+  Ctrl+PageUp.
+- The mouse wheel scrolls the tab strip when more tabs are open than fit.
+
+### Changed
+
+- The daily update check no longer opens a dialog at launch. A newer version shows up as a
+  notification with What's New and Install buttons, so it never interrupts typing. Check for
+  Updates in the command palette still asks in a dialog.
+
+### Fixed
+
+- Long lines were cut off at the edge of the editor, and Shift+wheel, a sideways trackpad
+  swipe or a touch drag could not scroll them into view. The editor grew to the width of its
+  longest line and the panel hid the rest; it now stays inside the panel and scrolls.
+- Closing the command palette or Quick Open jumped the editor back to the top of the file,
+  because the editor was focused again without keeping its scroll position.
+- Switching back to a tab lost its scroll position, and the horizontal position was never
+  kept.
+- Ctrl++ on keyboards where plus needs Shift, and the number pad's plus key, did not zoom.
+- Shortcuts with Shift+Tab, such as Ctrl+Shift+Tab, did not work on Linux, where the
+  system reports that key differently.
+- Pinching on Android scaled the whole app instead of the text.
+- A failed attempt to open the release page said that the update could not be installed.
+
 ## [0.1.2] - 2026-12-14
 
 ### Added
@@ -115,7 +147,8 @@ First release.
 - Installers for Windows (`.exe`), Linux (`.deb` and AppImage) and Android (`.apk`), with a
   `SHA256SUMS` file.
 
-[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/cresmarmat-an/syntext/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/cresmarmat-an/syntext/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cresmarmat-an/syntext/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cresmarmat-an/syntext/releases/tag/v0.1.0

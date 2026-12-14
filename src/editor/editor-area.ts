@@ -180,6 +180,11 @@ export class EditorArea {
         }
     }
 
+    // Ctrl+Tab and Ctrl+Shift+Tab: the next or previous tab in the group that has focus.
+    showRelativeEditor(step: number): void {
+        this.focused?.activateRelative(step);
+    }
+
     async closeActiveEditor(): Promise<void> {
         await this.focused?.closeActive();
     }

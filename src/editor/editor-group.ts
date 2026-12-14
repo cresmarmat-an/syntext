@@ -2,6 +2,7 @@ import { EditorSelection, EditorState, Transaction, type ChangeSet, type Extensi
 import { EditorView } from "@codemirror/view";
 import { Emitter } from "../core/emitter";
 import { basename, dirname } from "../core/paths";
+import { wheelDeltaPixels } from "../core/wheel";
 import { icon } from "../ui/icons";
 import { h } from "../ui/dom";
 import { currentAppDrag, endAppDrag, startAppDrag, type AppDrag } from "../ui/drag-state";
@@ -39,7 +40,11 @@ export interface TabDrop {
 // One open file inside a group. It is also a replica, so edits made elsewhere reach it.
 class EditorTab implements DocumentReplica {
     stash: EditorState | null;
-    scrollTop = 0;
+    /*
+        Where the tab was scrolled when it went to the background: the top line and the horizontal
+        offset, so it comes back at the same text even if the font size changed meanwhile.
+    */
+    scroll: StateEffect<unknown> | null = null;
     languageRequest = 0;
     readonly element: HTMLElement;
     // Run when the tab closes: detach from the session and stop listening to it.
@@ -93,6 +98,18 @@ export class EditorGroup {
             }
         });
         this.tabStrip.addEventListener("drop", (event) => this.handleTabDrop(event));
+        // The strip hides its scrollbar, so a plain mouse wheel scrolls hidden tabs into view.
+        this.tabStrip.addEventListener(
+            "wheel",
+            (event) => {
+                if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
+                    return;
+                }
+                event.preventDefault();
+                this.tabStrip.scrollLeft += wheelDeltaPixels(event.deltaY, event.deltaMode);
+            },
+            { passive: false },
+        );
         this.startActions = host.createStartActions();
         this.emptyState = h(
             "div",
@@ -159,6 +176,20 @@ export class EditorGroup {
         return tab === undefined ? true : this.closeTab(tab);
     }
 
+    // Shows the tab `step` places after the active one, wrapping around at either end.
+    activateRelative(step: number): void {
+        if (this.active === null || this.tabs.length < 2) {
+            return;
+        }
+        const count = this.tabs.length;
+        const index = (((this.tabs.indexOf(this.active) + step) % count) + count) % count;
+        const tab = this.tabs[index];
+        if (tab !== undefined) {
+            this.activate(tab);
+            this.view.focus();
+        }
+    }
+
     async closeActive(): Promise<boolean> {
         return this.active === null ? true : this.closeTab(this.active);
     }
@@ -195,7 +226,9 @@ export class EditorGroup {
         if (tab === this.active) {
             this.view.dispatch(spec);
         } else if (tab.stash !== null) {
-            tab.stash = tab.stash.update(spec).state;
+            const transaction = tab.stash.update(spec);
+            tab.stash = transaction.state;
+            tab.scroll = tab.scroll?.map(transaction.changes) ?? null;
         }
     }
 
@@ -258,7 +291,7 @@ export class EditorGroup {
         }
         if (this.active !== null) {
             this.active.stash = this.view.state;
-            this.active.scrollTop = this.view.scrollDOM.scrollTop;
+            this.active.scroll = this.view.scrollSnapshot();
         }
         const state = tab.stash;
         tab.stash = null;
@@ -266,10 +299,17 @@ export class EditorGroup {
         if (state !== null) {
             this.view.setState(state);
         }
-        const scrollTop = tab.scrollTop;
+        const scroll = tab.scroll;
+        tab.scroll = null;
+        // Restored on the next frame, once the switched-in text has been drawn.
         requestAnimationFrame(() => {
-            if (this.active === tab) {
-                this.view.scrollDOM.scrollTop = scrollTop;
+            if (this.active !== tab) {
+                return;
+            }
+            if (scroll !== null) {
+                this.view.dispatch({ effects: scroll });
+            } else {
+                this.view.scrollDOM.scrollTo(0, 0);
             }
         });
         this.render();

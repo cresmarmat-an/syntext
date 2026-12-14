@@ -87,7 +87,8 @@ export class QuickInput {
         this.provider = null;
         this.requestId++;
         if (restoreFocus) {
-            this.returnFocus?.focus();
+            // Without preventScroll the browser scrolls the editor back to the top of the file.
+            this.returnFocus?.focus({ preventScroll: true });
         }
         this.returnFocus = null;
     }

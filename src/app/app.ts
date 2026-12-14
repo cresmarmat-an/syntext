@@ -28,7 +28,7 @@ import { SettingsView } from "../ui/settings/settings-view";
 import { StartActions } from "../ui/start-actions";
 import { Statusbar } from "../ui/statusbar";
 import { Titlebar } from "../ui/titlebar";
-import { Toasts, type ToastKind } from "../ui/toast";
+import { Toasts, type ToastAction, type ToastKind } from "../ui/toast";
 import { WelcomeView } from "../ui/welcome";
 import { resizeHandles } from "../ui/window-frame";
 import { AutoSaver } from "../workspace/auto-saver";
@@ -36,6 +36,7 @@ import { DocumentManager } from "../workspace/document-manager";
 import type { DocumentSession } from "../workspace/document-session";
 import { WorkspaceService } from "../workspace/workspace-service";
 import { CommandRegistry } from "./command-registry";
+import { installEditorZoom } from "./editor-zoom";
 import { openFileWithFolder, registerBuiltinCommands, registerExtensionCommands, type CommandContext } from "./commands";
 import { OpenFilesTracker } from "./open-files-tracker";
 import { QuickOpen } from "./quick-open";
@@ -59,6 +60,8 @@ interface Services {
     symbols: SymbolService;
     commands: CommandRegistry;
     notify(message: string, kind?: ToastKind): void;
+    // A notification with buttons that stays until it is answered or closed.
+    notifyWithActions(message: string, actions: readonly ToastAction[]): void;
     reportError(message: string, error: unknown): void;
 }
 
@@ -70,6 +73,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const settings = new Settings(window.localStorage);
     const toasts = new Toasts(document.body);
     const notify = (message: string, kind: ToastKind = "info"): void => toasts.show(message, kind);
+    const notifyWithActions = (message: string, actions: readonly ToastAction[]): void => toasts.showActions(message, actions);
     const reportError = (message: string, error: unknown): void => {
         console.error(message, error);
         toasts.show(`${message} ${errorMessage(error)}`, "error");
@@ -108,14 +112,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
     applyEditorFont(settings);
     applyWindowZoom(settings, backend, reportError);
     settings.onDidChange.on((key) => {
-        if (key === "fontSize" || key === "editorFontFamily") {
-            applyEditorFont(settings);
-        } else if (key === "uiZoom") {
+        if (key === "uiZoom") {
             applyWindowZoom(settings, backend, reportError);
         }
     });
 
-    const workbench = buildWorkbench(root, { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, reportError }, isMac);
+    const workbench = buildWorkbench(root, { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, notifyWithActions, reportError }, isMac);
 
     try {
         await extensions.loadInstalled();
@@ -145,7 +147,7 @@ interface Workbench {
 }
 
 function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): Workbench {
-    const { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, reportError } = services;
+    const { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, notifyWithActions, reportError } = services;
     const definitions = { documents, symbols, extensions, workspace: backend.workspace };
 
     const editorHost: EditorGroupHost = {
@@ -189,6 +191,18 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
     const extensionsPanel = new ExtensionsPanel({ extensions, reportError, notify });
 
     const workbench = h("div", { className: `workbench ${platform.mobile ? "mobile" : "desktop"}` });
+    installEditorZoom(workbench, {
+        fontSize: () => settings.get("fontSize"),
+        preview: (size) => keepTopLines(editors, () => setEditorFontSize(size)),
+        commit: (size) => settings.set("fontSize", size),
+        isZoomModifier: (event) => (isMac ? event.metaKey : event.ctrlKey),
+    });
+    // Line heights depend on the font, so each editor measures again and keeps its first visible line.
+    settings.onDidChange.on((key) => {
+        if (key === "fontSize" || key === "editorFontFamily") {
+            keepTopLines(editors, () => applyEditorFont(settings));
+        }
+    });
     const main = h("main", { className: "workbench-main" });
     const quickInput = new QuickInput(workbench, (error) => reportError("The list could not be shown.", error));
     const statusbar = new Statusbar({ editors, workspace, extensions, commands, settings, compact: platform.mobile });
@@ -246,7 +260,7 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
     });
     const context: CommandContext = { commands, settings, settingsView, workspace, documents, editors, extensions, quickOpen, shell, files, definitions, openFolder, notify };
     registerBuiltinCommands(context);
-    const updates = new UpdateService({ system: backend.system, settings, notify, confirmRestart: () => confirmQuit(documents, reportError) });
+    const updates = new UpdateService({ system: backend.system, settings, notify, confirmRestart: () => confirmQuit(documents, reportError), offerInBackground: notifyWithActions });
     commands.register({ id: "help.checkForUpdates", title: "Check for Updates", category: "Help", run: () => updates.checkNow() });
 
     const host = new ExtensionHost(extensions, extensionHostEditor(editors, notify));
@@ -457,15 +471,34 @@ function editorPreferences(settings: Settings): EditorPreferences {
     };
 }
 
+function setEditorFontSize(size: number): void {
+    document.documentElement.style.setProperty("--editor-font-size", `${size}px`);
+}
+
 function applyEditorFont(settings: Settings): void {
     const style = document.documentElement.style;
-    style.setProperty("--editor-font-size", `${settings.get("fontSize")}px`);
+    setEditorFontSize(settings.get("fontSize"));
     const family = settings.get("editorFontFamily");
     if (family === "") {
         style.removeProperty("--editor-font-family");
     } else {
         // The built-in fonts stay as fallbacks for a font that is not installed.
         style.setProperty("--editor-font-family", `${family}, var(--font-mono)`);
+    }
+}
+
+/*
+    Runs a change to the editor font, then scrolls every editor so the line that was at its top
+    stays there. Without this the scroll position stays in pixels and the view jumps when the
+    text gets larger or smaller.
+*/
+function keepTopLines(editors: EditorArea, changeFont: () => void): void {
+    const snapshots = editors.allGroups
+        .filter((group) => group.activeSession !== null)
+        .map((group) => ({ view: group.view, scroll: group.view.scrollSnapshot() }));
+    changeFont();
+    for (const { view, scroll } of snapshots) {
+        view.dispatch({ effects: scroll });
     }
 }
 

@@ -231,6 +231,35 @@
     border-left-color: var(--danger);
 }
 
+.toast.has-actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px 8px;
+}
+
+.toast-close {
+    align-self: start;
+    margin: -4px -6px 0 0;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 16px;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.toast-close:hover {
+    color: var(--text-0);
+}
+
+.toast-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
 @keyframes toast-in {
     from {
         opacity: 0;

@@ -36,6 +36,14 @@ describe("keybindings", () => {
         expect(matchesKeybinding(parseKeybinding("f12", false), event("F12"))).toBe(true);
     });
 
+    it("falls back to the physical key when the browser reports Unidentified", () => {
+        const backTab = { ...event("Unidentified", { ctrlKey: true, shiftKey: true }), code: "Tab" };
+        expect(matchesKeybinding(parseKeybinding("ctrl+shift+tab", false), backTab)).toBe(true);
+        expect(matchesKeybinding(parseKeybinding("ctrl+tab", false), backTab)).toBe(false);
+        expect(keybindingFromEvent(backTab)).toEqual({ ctrl: true, shift: true, alt: false, meta: false, key: "tab" });
+        expect(keybindingFromEvent({ ...event("Unidentified"), code: "" })).toBeNull();
+    });
+
     it("formats for display", () => {
         expect(formatKeybinding(parseKeybinding("ctrl+shift+p", false), false)).toBe("Ctrl+Shift+P");
         expect(formatKeybinding(parseKeybinding("mod+p", true), true)).toBe("⌘P");

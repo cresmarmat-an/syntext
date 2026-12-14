@@ -124,7 +124,7 @@ export const USER_SETTINGS: { readonly [K in UserSettingKey]: SettingDefinition<
         "JetBrains Mono, Fira Code, monospace",
         FONT_FAMILY_MAX_LENGTH,
     ),
-    fontSize: numberSetting({ group: "Editor", label: "Font size", description: "Size of the editor text. Ctrl+= and Ctrl+- change it too.", keywords: ["zoom", "text size"] }, 13, {
+    fontSize: numberSetting({ group: "Editor", label: "Font size", description: "Size of the editor text. Ctrl+= and Ctrl+- change it, Ctrl+0 resets it, and so do Ctrl+wheel and pinching the editor.", keywords: ["zoom", "text size"] }, 13, {
         min: MIN_FONT_SIZE,
         max: MAX_FONT_SIZE,
         step: 1,

@@ -229,3 +229,11 @@
         opacity: 0;
     }
 }
+
+/*
+    One and two finger panning scroll as usual, but the browser's own pinch zoom is off: it
+    would enlarge the whole app, toolbars included. Pinching the editor changes its font size.
+*/
+.is-mobile body {
+    touch-action: pan-x pan-y;
+}

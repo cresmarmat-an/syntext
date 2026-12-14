@@ -1,6 +1,7 @@
 import { errorMessage } from "../extensions/extension-service";
 import type { SystemBackend, UpdateSupport } from "../platform/backend";
 import { showChoice } from "../ui/modal";
+import type { ToastAction } from "../ui/toast";
 import { isNewerVersion } from "../core/versions";
 import { isUpdateCheckDue, latestReleaseUrl, readRelease, type ReleaseInfo } from "./release-info";
 import type { Settings } from "./settings";
@@ -11,7 +12,10 @@ export interface UpdateServiceDependencies {
     notify(message: string, kind: "info" | "warning" | "error"): void;
     // Asked before an update restarts Syntext, so unsaved files can be saved. False keeps it running.
     confirmRestart(): Promise<boolean>;
+    // A notification with buttons, used for the launch check so it does not interrupt typing.
+    offerInBackground(message: string, actions: readonly ToastAction[]): void;
 }
+
 
 type UpdateDecision = "later" | "notes" | "install";
 
@@ -73,42 +77,54 @@ export class UpdateService {
             }
             return;
         }
-        await this.offer(release, support);
+        await this.offer(release, support, manual);
     }
 
-    private async offer(release: ReleaseInfo, support: UpdateSupport): Promise<void> {
-        const { system } = this.deps;
+    /*
+        A check the user started asks in a dialog. The daily check at launch shows a notification
+        with the same choices instead, so it never takes the keyboard from a file being edited.
+    */
+    private async offer(release: ReleaseInfo, support: UpdateSupport, manual: boolean): Promise<void> {
         const version = release.tag.replace(/^v/, "");
+        const title = `Syntext ${version} is available`;
         const canInstall = support.installer === "native" || (support.installer === "apk" && release.apk !== null);
-        if (!canInstall) {
-            const open = await showChoice(
-                `Syntext ${version} is available`,
-                `You have ${support.currentVersion}. Download the new version from the release page.`,
-                [
-                    { label: "Later", value: false },
-                    { label: "Open Release Page", value: true, kind: "primary" },
-                ],
-                false,
-            );
-            if (open) {
-                await system.openReleasePage(release.pageUrl);
-            }
+        const decisions: Array<{ label: string; value: UpdateDecision; primary: boolean }> = canInstall
+            ? [
+                  { label: "Later", value: "later", primary: false },
+                  { label: "What's New", value: "notes", primary: false },
+                  { label: "Install", value: "install", primary: true },
+              ]
+            : [
+                  { label: "Later", value: "later", primary: false },
+                  { label: "Open Release Page", value: "notes", primary: true },
+              ];
+        const message = canInstall ? installMessage(release, support) : `You have ${support.currentVersion}. Download the new version from the release page.`;
+        if (!manual) {
+            const actions = decisions
+                .filter((decision) => decision.value !== "later")
+                .map((decision) => ({ label: decision.label, primary: decision.primary, run: () => void this.act(decision.value, release, support) }));
+            this.deps.offerInBackground(`${title}. ${message}`, actions);
             return;
         }
         const decision = await showChoice<UpdateDecision>(
-            `Syntext ${version} is available`,
-            installMessage(release, support),
-            [
-                { label: "Later", value: "later" },
-                { label: "What's New", value: "notes" },
-                { label: "Install", value: "install", kind: "primary" },
-            ],
+            title,
+            message,
+            decisions.map((decision) => ({ label: decision.label, value: decision.value, kind: decision.primary ? "primary" : "default" })),
             "later",
         );
-        if (decision === "notes") {
-            await system.openReleasePage(release.pageUrl);
-        } else if (decision === "install") {
-            await this.install(release, support);
+        await this.act(decision, release, support);
+    }
+
+    private async act(decision: UpdateDecision, release: ReleaseInfo, support: UpdateSupport): Promise<void> {
+        try {
+            if (decision === "notes") {
+                await this.deps.system.openReleasePage(release.pageUrl);
+            } else if (decision === "install") {
+                await this.install(release, support);
+            }
+        } catch (error: unknown) {
+            const failure = decision === "install" ? "The update could not be installed" : "The release page could not be opened";
+            this.deps.notify(`${failure}: ${errorMessage(error)}`, "error");
         }
     }
 

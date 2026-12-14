@@ -14,6 +14,8 @@ export interface Keybinding {
 
 export interface KeyEventLike {
     key: string;
+    // Physical key, used when the browser reports the key itself as "Unidentified".
+    code?: string;
     ctrlKey: boolean;
     shiftKey: boolean;
     altKey: boolean;
@@ -101,11 +103,24 @@ function applyModifier(binding: Keybinding, part: string, isMac: boolean, text: 
     }
 }
 
+/*
+    The pressed key in Keybinding form. WebKitGTK reports Shift+Tab as "Unidentified" (X11 sends
+    it as a separate back-tab key), so the physical key code stands in when the key is unknown.
+*/
+function eventKey(event: KeyEventLike): string {
+    const key = event.key.toLowerCase();
+    if (key !== "unidentified" || event.code === undefined || event.code === "") {
+        return key;
+    }
+    const letterOrDigit = /^(?:Key|Digit)(.)$/.exec(event.code);
+    return (letterOrDigit?.[1] ?? event.code).toLowerCase();
+}
+
 export function matchesKeybinding(binding: Keybinding, event: KeyEventLike): boolean {
     if (binding.ctrl !== event.ctrlKey || binding.alt !== event.altKey || binding.meta !== event.metaKey) {
         return false;
     }
-    const key = event.key.toLowerCase();
+    const key = eventKey(event);
     // Shifted symbols ("?" for shift+/) already carry shift in the key itself.
     const shiftMatters = key.length > 1 || /[a-z0-9]/.test(key);
     if (shiftMatters && binding.shift !== event.shiftKey) {
@@ -146,7 +161,7 @@ const KEY_WRITE_NAMES: Readonly<Record<string, string>> = { " ": "space", "+": "
     are held, or for keys that cannot be told apart reliably.
 */
 export function keybindingFromEvent(event: KeyEventLike): Keybinding | null {
-    const key = event.key.toLowerCase();
+    const key = eventKey(event);
     if (key.length === 0 || MODIFIER_KEYS.has(key)) {
         return null;
     }
