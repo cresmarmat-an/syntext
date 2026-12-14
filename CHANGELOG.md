@@ -9,6 +9,8 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-14
+
 ### Added
 
 - Android: Open Folder opens any folder in the phone's storage. The first time, Syntext
@@ -113,6 +115,7 @@ First release.
 - Installers for Windows (`.exe`), Linux (`.deb` and AppImage) and Android (`.apk`), with a
   `SHA256SUMS` file.
 
-[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/cresmarmat-an/syntext/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cresmarmat-an/syntext/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cresmarmat-an/syntext/releases/tag/v0.1.0

@@ -18,35 +18,8 @@ It opens plain text the moment you need it, and colors and understands code when
 code: syntax highlighting, search across a folder, quick navigation and, on the desktop, a
 built-in terminal. On the desktop it runs in a frameless window with panels you can drag and
 dock anywhere; on a phone the same panels become tabs and bottom sheets. You can teach it new
-languages, themes and commands with extensions you write yourself.
-
-## Features
-
-- **Editing:** TextMate syntax highlighting for 24 languages, multiple cursors, bracket
-  matching, auto-closing pairs, comment toggling, snippets and word-based completion.
-- **Files:** a workspace explorer with multi-select, inline rename, a right-click menu,
-  drag and drop, cut, copy and paste, and delete to the system trash, which picks up changes
-  made outside the editor; editor tabs with unsaved markers, split editors, and Go to File
-  (Ctrl+P).
-- **Search:** find and replace in the current file, with regular expressions, and search and
-  replace across the workspace, which respects `.gitignore`.
-- **Navigation:** Go to Line, Go to Symbol, back and forward history, breadcrumbs, and Go
-  to Definition, which finds declarations in the current file, open files and the workspace
-  without a language server.
-- **Layout:** drag any panel or editor tab to dock it beside, above, below or into another,
-  float or maximize panels, and reset the layout from the command palette; the layout is kept
-  between sessions. On phones, panels open as tabs and bottom sheets.
-- **Terminal:** an integrated terminal running your shell (desktop only).
-- **Open with Syntext:** file managers on Windows, Linux and Android offer Syntext for text
-  and code files, without making it the default app.
-- **Phone storage:** on Android, Open Folder asks for All files access once, then opens any
-  folder in the phone's storage. The app's own Syntext folder works without it.
-- **Updates:** once a day Syntext checks the GitHub Releases page and asks before installing a
-  newer version. Turn it off under Settings, Updates.
-- **Extensions:** add languages, grammars, themes, icon themes, snippets and commands with
-  extensions you write yourself. See [Writing Syntext extensions](docs/extensions.md).
-
-Open the command palette with Ctrl+Shift+P or F1 to see every command and its shortcut.
+languages, themes and commands with extensions you write yourself; see
+[Writing Syntext extensions](docs/extensions.md).
 
 ## Building
 
