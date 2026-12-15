@@ -9,6 +9,8 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-15
+
 ### Added
 
 - A new desktop layout. A bar of view icons on the window edge switches the side bar between
@@ -186,7 +188,8 @@ First release.
 - Installers for Windows (`.exe`), Linux (`.deb` and AppImage) and Android (`.apk`), with a
   `SHA256SUMS` file.
 
-[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/cresmarmat-an/syntext/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/cresmarmat-an/syntext/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/cresmarmat-an/syntext/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cresmarmat-an/syntext/compare/v0.1.0...v0.1.1
