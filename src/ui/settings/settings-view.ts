@@ -1,11 +1,20 @@
 import type { CommandRegistry } from "../../app/command-registry";
 import type { Settings } from "../../app/settings";
 import { SETTING_GROUPS, USER_SETTINGS, USER_SETTING_KEYS, type SettingDefinition, type SettingGroup, type UserSettingKey } from "../../app/settings-schema";
-import type { Disposable } from "../../core/emitter";
+import type { Disposable, Emitter } from "../../core/emitter";
 import { h, iconButton } from "../dom";
-import { icon } from "../icons";
+import { icon, type IconName } from "../icons";
 import { KeyboardSection } from "./keyboard-section";
 import { createControl, type SettingControlElement, type ThemeOption } from "./setting-controls";
+
+// What the Updates tab needs from the update service.
+export interface SettingsUpdates {
+    readonly availableVersion: string | null;
+    readonly onDidChangeAvailable: Emitter<void>;
+    currentVersion(): Promise<string | null>;
+    checkNow(): Promise<void>;
+    showAvailable(): Promise<void>;
+}
 
 export interface SettingsViewDeps {
     settings: Settings;
@@ -18,9 +27,19 @@ export interface SettingsViewDeps {
     colorThemes(): ThemeOption[];
     iconThemes(): ThemeOption[];
     showExtensionsPanel(): void;
+    updates: SettingsUpdates;
 }
 
 export type SectionId = SettingGroup | "Keyboard" | "Extensions";
+
+const SECTION_ICONS: Record<SectionId, IconName> = {
+    Editor: "edit",
+    Appearance: "palette",
+    Files: "files",
+    Updates: "download",
+    Keyboard: "keyboard",
+    Extensions: "extensions",
+};
 
 interface SettingRow {
     readonly key: UserSettingKey;
@@ -39,8 +58,9 @@ interface Section {
 }
 
 /*
-    The Settings page: every preference grouped by area, searchable, applied as soon as it
-    changes. Each changed setting has a Reset button that puts its default back.
+    The Settings page: preferences in tabs by area, applied as soon as they change. One tab
+    shows at a time; a search looks through every tab and lists the matches under their
+    tab names. Each changed setting has a Reset button that puts its default back.
 */
 export class SettingsView {
     private backdrop: HTMLElement | null = null;
@@ -49,6 +69,9 @@ export class SettingsView {
     private sections: Section[] = [];
     private rows: SettingRow[] = [];
     private emptyMessage: HTMLElement | null = null;
+    private content: HTMLElement | null = null;
+    // Kept across openings, so the page comes back on the tab it was left on.
+    private selected: SectionId = "Editor";
     private readonly subscriptions: Disposable[] = [];
 
     constructor(private readonly deps: SettingsViewDeps) {}
@@ -73,11 +96,10 @@ export class SettingsView {
         this.search?.focus();
     }
 
-    // Opens the page with the search cleared, scrolled to one section.
+    // Opens the page with the search cleared, on one tab.
     openSection(id: SectionId): void {
         this.open();
-        this.setQuery("");
-        this.sections.find((section) => section.id === id)?.element.scrollIntoView({ block: "start" });
+        this.select(id);
     }
 
     close(): void {
@@ -92,6 +114,39 @@ export class SettingsView {
         this.sections = [];
         this.rows = [];
         this.emptyMessage = null;
+        this.content = null;
+    }
+
+    // Shows one tab and clears the search, which would otherwise list every tab's matches.
+    private select(id: SectionId): void {
+        this.selected = id;
+        this.setQuery("");
+        this.content?.scrollTo({ top: 0 });
+    }
+
+    // Arrow keys move between tabs, as in any tab list; Home and End jump to the ends.
+    private moveTabFocus(event: KeyboardEvent): void {
+        const buttons = this.sections.map((section) => section.navButton).filter((button) => !button.hidden);
+        const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        if (current === -1) {
+            return;
+        }
+        const next =
+            event.key === "ArrowDown" || event.key === "ArrowRight"
+                ? (current + 1) % buttons.length
+                : event.key === "ArrowUp" || event.key === "ArrowLeft"
+                  ? (current - 1 + buttons.length) % buttons.length
+                  : event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? buttons.length - 1
+                      : -1;
+        if (next === -1) {
+            return;
+        }
+        event.preventDefault();
+        buttons[next]?.focus();
+        buttons[next]?.click();
     }
 
     private build(): void {
@@ -104,7 +159,7 @@ export class SettingsView {
 
         this.rows = USER_SETTING_KEYS.filter((key) => this.deps.canZoomWindow || !USER_SETTINGS[key].desktopOnly).map((key) => this.renderRow(key));
         const content = h("div", { className: "settings-content" });
-        const nav = h("nav", { className: "settings-nav", attrs: { "aria-label": "Settings sections" } });
+        const nav = h("nav", { className: "settings-nav", attrs: { role: "tablist", "aria-label": "Settings sections", "aria-orientation": this.deps.mobile ? "horizontal" : "vertical" } });
         this.sections = [
             ...SETTING_GROUPS.map((group) => this.groupSection(group)),
             ...(this.hasKeyboardSection ? [this.keyboardSection()] : []),
@@ -112,9 +167,14 @@ export class SettingsView {
         ];
         const empty = h("div", { className: "settings-empty", text: "No settings match your search." });
         content.append(...this.sections.map((section) => section.element), empty);
+        this.content = content;
         nav.append(...this.sections.map((section) => section.navButton));
         for (const section of this.sections) {
-            section.navButton.addEventListener("click", () => section.element.scrollIntoView({ block: "start", behavior: "smooth" }));
+            section.navButton.addEventListener("click", () => this.select(section.id));
+        }
+        nav.addEventListener("keydown", (event) => this.moveTabFocus(event));
+        if (!this.sections.some((section) => section.id === this.selected)) {
+            this.selected = "Editor";
         }
 
         const close = iconButton({ icon: icon("close"), label: "Close settings", className: "settings-close", onClick: () => this.close() });
@@ -163,15 +223,21 @@ export class SettingsView {
 
     private applyQuery(rawQuery: string): void {
         const query = rawQuery.trim().toLowerCase();
+        const searching = query !== "";
         let total = 0;
         for (const section of this.sections) {
             const count = section.filter(query);
-            section.element.hidden = count === 0;
-            section.navButton.hidden = count === 0;
+            const active = !searching && section.id === this.selected;
+            section.element.hidden = searching ? count === 0 : !active;
+            section.element.classList.toggle("searching", searching);
+            section.navButton.hidden = searching && count === 0;
+            section.navButton.classList.toggle("active", active);
+            section.navButton.setAttribute("aria-selected", String(active));
+            section.navButton.tabIndex = active || searching ? 0 : -1;
             total += count;
         }
         if (this.emptyMessage !== null) {
-            this.emptyMessage.hidden = total > 0;
+            this.emptyMessage.hidden = !searching || total > 0;
         }
     }
 
@@ -223,8 +289,15 @@ export class SettingsView {
 
     private groupSection(group: SettingGroup): Section {
         const rows = this.rows.filter((row) => USER_SETTINGS[row.key].group === group);
-        return this.section(group, rows.map((row) => row.element), (query) => {
+        const version = group === "Updates" ? this.versionRow() : null;
+        const elements = version === null ? rows.map((row) => row.element) : [version, ...rows.map((row) => row.element)];
+        return this.section(group, elements, (query) => {
             let visible = 0;
+            if (version !== null) {
+                const matches = matchesQuery("updates version installed check for updates install new release", query);
+                version.hidden = !matches;
+                visible += matches ? 1 : 0;
+            }
             for (const row of rows) {
                 const matches = matchesQuery(row.searchText, query);
                 row.element.hidden = !matches;
@@ -232,6 +305,41 @@ export class SettingsView {
             }
             return visible;
         });
+    }
+
+    // The installed version, a button to look for a newer one, and one to install it once found.
+    private versionRow(): HTMLElement {
+        const { updates } = this.deps;
+        const description = h("div", { className: "settings-row-description", text: "Looking up the installed version..." });
+        const check = h("button", { className: "modal-button", attrs: { type: "button" } }, icon("refresh"), h("span", { text: "Check for Updates" }));
+        const installLabel = h("span");
+        const install = h("button", { className: "modal-button primary", attrs: { type: "button" } }, icon("download"), installLabel);
+        check.addEventListener("click", () => {
+            check.disabled = true;
+            void updates.checkNow().finally(() => {
+                check.disabled = false;
+            });
+        });
+        install.addEventListener("click", () => {
+            this.close();
+            void updates.showAvailable();
+        });
+        const refreshInstall = (): void => {
+            const available = updates.availableVersion;
+            install.hidden = available === null;
+            installLabel.textContent = available === null ? "" : `Install ${available}`;
+        };
+        refreshInstall();
+        this.subscriptions.push(updates.onDidChangeAvailable.on(refreshInstall));
+        void updates.currentVersion().then((version) => {
+            description.textContent = version === null ? "This preview cannot tell which version it is." : `You have Syntext ${version}.`;
+        });
+        return h(
+            "div",
+            { className: "settings-row settings-version" },
+            h("div", { className: "settings-row-text" }, h("div", { className: "settings-row-label", text: "Version" }), description),
+            h("div", { className: "settings-row-control settings-row-buttons" }, install, check),
+        );
     }
 
     private keyboardSection(): Section {
@@ -272,8 +380,20 @@ export class SettingsView {
     }
 
     private section(id: SectionId, children: HTMLElement[], filter: (query: string) => number, title: string = id): Section {
-        const element = h("section", { className: "settings-section", dataset: { section: id } }, h("h2", { className: "settings-section-title", text: title }), ...children);
-        const navButton = h("button", { className: "settings-nav-item", text: title, attrs: { type: "button" } });
+        const tabId = `settings-tab-${id.toLowerCase()}`;
+        const panelId = `settings-panel-${id.toLowerCase()}`;
+        const element = h(
+            "section",
+            { className: "settings-section", dataset: { section: id }, attrs: { id: panelId, role: "tabpanel", "aria-labelledby": tabId } },
+            h("h2", { className: "settings-section-title" }, icon(SECTION_ICONS[id]), h("span", { text: title })),
+            ...children,
+        );
+        const navButton = h(
+            "button",
+            { className: "settings-nav-item", ...(title === id ? {} : { title }), attrs: { type: "button", id: tabId, role: "tab", "aria-controls": panelId } },
+            icon(SECTION_ICONS[id]),
+            h("span", { text: id }),
+        );
         return { id, element, navButton, filter };
     }
 }

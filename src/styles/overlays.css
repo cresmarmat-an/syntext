@@ -436,7 +436,10 @@
 }
 
 .settings-nav-item {
-    height: 30px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 32px;
     padding: 0 10px;
     border: 0;
     border-radius: var(--radius-small);
@@ -446,9 +449,27 @@
     text-align: left;
 }
 
+.settings-nav-item .icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--text-2);
+}
+
 .settings-nav-item:hover {
     background: var(--hover);
     color: var(--text-0);
+}
+
+/* The open tab; during a search no tab is open and every match shows. */
+.settings-nav-item.active {
+    background: var(--accent-soft);
+    color: var(--text-0);
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.settings-nav-item.active .icon {
+    color: var(--accent);
 }
 
 .settings-content {
@@ -463,10 +484,35 @@
 }
 
 .settings-section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0 0 4px;
     color: var(--text-0);
     font-size: 13px;
     font-weight: 600;
+}
+
+.settings-section-title .icon {
+    width: 16px;
+    height: 16px;
+    color: var(--accent);
+}
+
+/* Search results stack several tabs, so each one gets a gap above its name. */
+.settings-section.searching + .settings-section.searching {
+    margin-top: 10px;
+}
+
+.settings-row-buttons .modal-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.settings-row-buttons .icon {
+    width: 15px;
+    height: 15px;
 }
 
 .settings-section-intro,
@@ -718,6 +764,10 @@
 
     .settings-nav-item {
         flex: none;
+    }
+
+    .settings-nav-item.active {
+        box-shadow: inset 0 -2px 0 var(--accent);
     }
 
     .settings-content {

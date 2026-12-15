@@ -1,6 +1,6 @@
 import { cursorCharLeft, cursorCharRight, insertTab, redo, undo } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
-import { DisposableStore, Emitter, toDisposable } from "../core/emitter";
+import { DisposableStore, toDisposable } from "../core/emitter";
 import type { EditorArea } from "../editor/editor-area";
 import type { EditorGroup } from "../editor/editor-group";
 import { h, iconButton } from "../ui/dom";
@@ -44,7 +44,6 @@ const ACCESSORY_SYMBOLS = ["{", "}", "(", ")", "[", "]", ";", "=", "\"", "'", "<
 */
 export class MobileShell implements Shell {
     readonly element: HTMLElement;
-    readonly onDidChangeLayout = new Emitter<void>();
     readonly panelViews: readonly PanelViewId[] = ["output"];
     readonly canSplitEditor = false;
 
@@ -113,12 +112,8 @@ export class MobileShell implements Shell {
         this.disposables.dispose();
     }
 
-    get visibleSideView(): SideViewId | null {
+    private get visibleSideView(): SideViewId | null {
         return this.current === null || this.current === "output" || this.current === "terminal" ? null : this.current;
-    }
-
-    get visiblePanelView(): PanelViewId | null {
-        return this.current === "output" ? "output" : null;
     }
 
     showSideView(view: SideViewId, focus: boolean): void {
@@ -205,7 +200,6 @@ export class MobileShell implements Shell {
             content.focus();
         }
         this.updateNav();
-        this.onDidChangeLayout.emit();
     }
 
     private closeSheet(): void {
@@ -216,7 +210,6 @@ export class MobileShell implements Shell {
         this.current = null;
         this.sheet.hidden = true;
         this.updateNav();
-        this.onDidChangeLayout.emit();
     }
 
     private updateNav(): void {

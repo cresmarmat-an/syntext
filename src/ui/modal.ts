@@ -38,13 +38,15 @@ export interface PromptOptions {
     placeholder: string;
     confirmLabel: string;
     initialValue?: string;
+    // Hides what is typed, for passwords.
+    secret?: boolean;
     // Returns an error message for invalid input, or null.
     validate?: (value: string) => string | null;
 }
 
 export function showPrompt(options: PromptOptions): Promise<string | null> {
     return new Promise((resolve) => {
-        const input = h("input", { className: "modal-input", attrs: { type: "text", placeholder: options.placeholder, spellcheck: "false", autocomplete: "off" } });
+        const input = h("input", { className: "modal-input", attrs: { type: options.secret === true ? "password" : "text", placeholder: options.placeholder, spellcheck: "false", autocomplete: "off" } });
         input.value = options.initialValue ?? "";
         const error = h("div", { className: "modal-error" });
         const confirm = h("button", { className: "modal-button primary", text: options.confirmLabel, attrs: { type: "button" } });

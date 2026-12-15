@@ -56,6 +56,8 @@ function createWorkspaceBackend(platform: PlatformInfo): WorkspaceBackend {
         },
         readDir: (path) => invoke<DirEntry[]>("fs_read_dir", { path }),
         readFile: (path) => invoke<string>("fs_read_file", { path }),
+        // The command answers with a raw response, which arrives as an ArrayBuffer.
+        readBytes: async (path) => new Uint8Array(await invoke<ArrayBuffer>("fs_read_bytes", { path })),
         writeFile: (path, contents) => invoke<void>("fs_write_file", { path, contents }),
         createFile: (path) => invoke<void>("fs_create_file", { path }),
         createDir: (path) => invoke<void>("fs_create_dir", { path }),

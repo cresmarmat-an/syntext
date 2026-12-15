@@ -11,12 +11,14 @@ interface AppState {
     openFiles: OpenFilesByFolder;
     // Which desktop views are open and their sizes; checked by parseLayoutState when read.
     workbenchLayout: unknown;
-    // Serialized editor groups from the desktop editor area; null means one group.
+    // Ids of installed extensions the user turned off.
     disabledExtensions: string[];
     // Shortcuts the user changed, by command id; an empty string removes the shortcut.
     keybindings: Record<string, string>;
     // When Syntext last looked for a new release, in milliseconds since 1970; 0 means never.
     lastUpdateCheck: number;
+    // The user closed the folder, so the next launch starts without one instead of reopening it.
+    folderClosed: boolean;
 }
 
 export type SettingsData = UserSettings & AppState;
@@ -27,7 +29,7 @@ const MAX_KEYBINDING_LENGTH = 64;
 const STORAGE_KEY = "syntext.settings.v1";
 
 function defaultSettings(): SettingsData {
-    return { ...defaultUserSettings(), recentFolders: [], openFiles: {}, workbenchLayout: null, disabledExtensions: [], keybindings: {}, lastUpdateCheck: 0 };
+    return { ...defaultUserSettings(), recentFolders: [], openFiles: {}, workbenchLayout: null, disabledExtensions: [], keybindings: {}, lastUpdateCheck: 0, folderClosed: false };
 }
 
 // User preferences, kept in the webview's local storage.
@@ -103,6 +105,7 @@ function readSettings(storage: Storage): SettingsData {
         disabledExtensions: stringList(stored["disabledExtensions"]),
         keybindings: parseKeybindingOverrides(stored["keybindings"]),
         lastUpdateCheck: parseTimestamp(stored["lastUpdateCheck"]),
+        folderClosed: stored["folderClosed"] === true,
     };
 }
 

@@ -9,6 +9,8 @@ export interface CommandDefinition {
     keybinding?: string;
     // Hidden commands can be bound to keys but are not listed in the palette.
     hidden?: boolean;
+    // False while the command has nothing to act on; menus then show it greyed out.
+    isEnabled?(): boolean;
     run(): void | Promise<void>;
 }
 
@@ -106,6 +108,10 @@ export class CommandRegistry {
     // The command's title as the palette shows it, or null when no such command is registered.
     titleOf(id: string): string | null {
         return this.commands.get(id)?.definition.title ?? null;
+    }
+
+    isEnabled(id: string): boolean {
+        return this.commands.get(id)?.definition.isEnabled?.() ?? true;
     }
 
     execute(id: string): void {

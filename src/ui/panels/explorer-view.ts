@@ -126,8 +126,8 @@ export class ExplorerView {
         this.disposables.add(deps.icons.onDidChange.on(() => this.render()));
         this.disposables.add(deps.extensions.onDidChange.on(() => this.render()));
         this.disposables.add(
-            deps.editors.onDidChangeActiveEditor.on((active) => {
-                this.activePath = active?.session.path ?? null;
+            deps.editors.onDidChangeActiveEditor.on(() => {
+                this.activePath = deps.editors.activePath;
                 this.render();
             }),
         );

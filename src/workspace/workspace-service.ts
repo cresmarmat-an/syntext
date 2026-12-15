@@ -64,7 +64,28 @@ export class WorkspaceService {
         this.currentRoot = root;
         this.fileList = null;
         this.settings.addRecentFolder(root);
+        if (this.settings.get("folderClosed")) {
+            this.settings.set("folderClosed", false);
+        }
         this.onDidChangeRoot.emit(root);
+    }
+
+    // Leaves the open folder. The caller closes its files first. Remembered so the next launch starts empty.
+    close(): void {
+        if (this.currentRoot === null) {
+            return;
+        }
+        this.currentRoot = null;
+        this.fileList = null;
+        this.settings.set("folderClosed", true);
+        this.onDidChangeRoot.emit(null);
+        // Nothing is shown from the old folder any more, so changes there need no watching.
+        this.backend.watchFolders([]).catch((error: unknown) => console.warn("Could not stop watching the closed folder:", error));
+    }
+
+    // Raw bytes of a file in the open folder, for the picture, PDF and document viewers.
+    readBytes(path: string): Promise<Uint8Array> {
+        return this.backend.readBytes(path);
     }
 
     pickFolder(): Promise<string | null> {

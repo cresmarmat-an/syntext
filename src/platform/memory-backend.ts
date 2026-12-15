@@ -99,6 +99,7 @@ function createMemoryWorkspace(): WorkspaceBackend {
         pickFile: async () => null,
         readDir: async (path) => childrenOf(path),
         readFile: async (path) => requireFile(path),
+        readBytes: async (path) => new TextEncoder().encode(requireFile(path)),
         writeFile: async (path, contents) => {
             files.set(path, contents);
         },

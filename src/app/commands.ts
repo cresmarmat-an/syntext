@@ -12,6 +12,7 @@ import type { Shell } from "../shell/shell";
 import type { SearchView } from "../ui/panels/search-view";
 import { showChoice, showPrompt } from "../ui/modal";
 import type { SettingsView } from "../ui/settings/settings-view";
+import type { ZoomStep } from "../viewers/viewer";
 import type { DocumentManager } from "../workspace/document-manager";
 import type { WorkspaceService } from "../workspace/workspace-service";
 import type { CommandDefinition, CommandRegistry } from "./command-registry";
@@ -32,6 +33,8 @@ export interface CommandContext {
     search: SearchView;
     definitions: DefinitionSources;
     openFolder(path: string): Promise<void>;
+    // Closes the open files (asking about unsaved ones) and the folder.
+    closeFolder(): Promise<void>;
     notify(message: string, kind: "info" | "warning" | "error"): void;
 }
 
@@ -55,9 +58,12 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "file.newFile", title: "New File", category: "File", keybinding: "mod+n", run: () => newFile(context) },
         { id: "file.openFolder", title: "Open Folder", category: "File", keybinding: "mod+o", run: () => pickAndOpenFolder(context) },
         { id: "file.openRecentFolder", title: "Open Recent Folder", category: "File", run: () => quickOpen.pickRecentFolder() },
+        { id: "file.closeFolder", title: "Close Folder", category: "File", isEnabled: () => context.workspace.root !== null, run: () => context.closeFolder() },
         { id: "file.openDefaultFolder", title: "Open Syntext Folder", category: "File", run: () => openDefaultFolder(context) },
         { id: "editor.close", title: "Close Editor", category: "View", keybinding: "mod+w", run: () => editors.closeActiveEditor() },
         { id: "editor.closeAll", title: "Close All Editors", category: "View", run: () => editors.closeAllEditors() },
+        { id: "editor.closeOthers", title: "Close Other Editors", category: "View", run: () => editors.closeOtherEditors() },
+        { id: "editor.closeSaved", title: "Close Saved Editors", category: "View", run: () => editors.closeSavedEditors() },
         // The editor handles its own undo and find keys; these are for the app menu and the palette.
         { id: "edit.undo", title: "Undo", category: "Edit", run: () => runOnEditor(context, undo) },
         { id: "edit.redo", title: "Redo", category: "Edit", run: () => runOnEditor(context, redo) },
@@ -74,11 +80,11 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "view.toggleExtensions", title: "Show Extensions", category: "View", keybinding: "mod+shift+x", run: () => shell.toggleSideView("extensions") },
         { id: "view.showOutput", title: "Show Output", category: "View", keybinding: "mod+shift+u", run: () => shell.showPanelView("output", true) },
         { id: "editor.toggleWordWrap", title: "Toggle Word Wrap", category: "View", keybinding: "alt+z", run: () => context.settings.set("wordWrap", !context.settings.get("wordWrap")) },
-        { id: "view.zoomIn", title: "Increase Editor Font Size", category: "View", keybinding: "mod+=", run: () => changeFontSize(context, 1) },
+        { id: "view.zoomIn", title: "Increase Editor Font Size", category: "View", keybinding: "mod+=", run: () => zoom(context, 1) },
         // Ctrl++ for keyboards where plus needs Shift, and for the number pad's plus key.
-        { id: "view.zoomInAlternate", title: "Increase Editor Font Size", category: "View", keybinding: "mod+plus", hidden: true, run: () => changeFontSize(context, 1) },
-        { id: "view.zoomOut", title: "Decrease Editor Font Size", category: "View", keybinding: "mod+-", run: () => changeFontSize(context, -1) },
-        { id: "view.resetZoom", title: "Reset Editor Font Size", category: "View", keybinding: "mod+0", run: () => context.settings.reset("fontSize") },
+        { id: "view.zoomInAlternate", title: "Increase Editor Font Size", category: "View", keybinding: "mod+plus", hidden: true, run: () => zoom(context, 1) },
+        { id: "view.zoomOut", title: "Decrease Editor Font Size", category: "View", keybinding: "mod+-", run: () => zoom(context, -1) },
+        { id: "view.resetZoom", title: "Reset Editor Font Size", category: "View", keybinding: "mod+0", run: () => zoom(context, 0) },
         { id: "preferences.openSettings", title: "Open Settings", category: "Preferences", keybinding: "mod+,", run: () => context.settingsView.open() },
         { id: "preferences.indentation", title: "Change Indentation", category: "Preferences", hidden: true, run: () => context.settingsView.open("indent") },
         { id: "preferences.colorTheme", title: "Color Theme", category: "Preferences", run: () => quickOpen.pickColorTheme() },
@@ -266,6 +272,14 @@ function runOnEditor(context: CommandContext, command: (view: EditorView) => boo
     view.focus();
 }
 
-function changeFontSize(context: CommandContext, delta: number): void {
-    context.settings.set("fontSize", clampFontSize(context.settings.get("fontSize") + delta));
+// Zooms the picture or document in the active viewer tab, otherwise changes the editor font size.
+function zoom(context: CommandContext, step: ZoomStep): void {
+    if (context.editors.zoomActiveViewer(step)) {
+        return;
+    }
+    if (step === 0) {
+        context.settings.reset("fontSize");
+    } else {
+        context.settings.set("fontSize", clampFontSize(context.settings.get("fontSize") + step));
+    }
 }

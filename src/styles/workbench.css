@@ -54,14 +54,18 @@
     color: var(--text-0);
 }
 
-/* A shown side bar or panel keeps its toggle bright, so "on" reads at a glance. */
-.titlebar .icon-button.toggle.active {
-    background: transparent;
-    color: var(--text-0);
+/* Shown only while a newer release waits; the accent color makes it easy to spot. */
+.titlebar .update-button {
+    color: var(--accent);
 }
 
-.titlebar .icon-button.toggle:not(.active) {
-    color: var(--text-3);
+.titlebar .update-button:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.titlebar .update-button[hidden] {
+    display: none;
 }
 
 /* The middle of the bar: the folder's name in a search field that opens Go to File. */
@@ -99,13 +103,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.titlebar-divider {
-    width: 1px;
-    height: 18px;
-    margin: 0 6px;
-    background: var(--border);
 }
 
 .titlebar-center {
@@ -246,7 +243,7 @@
     display: none;
 }
 
-/* Welcome card over the dotted backdrop */
+/* Welcome card in the middle of the editor area */
 .welcome {
     flex: 1;
     display: flex;
@@ -255,8 +252,6 @@
     padding: 24px;
     overflow: auto;
     background-color: var(--bg-0);
-    background-image: radial-gradient(var(--dot-color) 1px, transparent 1.2px);
-    background-size: 22px 22px;
 }
 
 .welcome-card {

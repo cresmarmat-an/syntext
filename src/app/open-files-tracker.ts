@@ -31,6 +31,7 @@ export class OpenFilesTracker {
         this.disposables.add(deps.documents.onDidClose.on(schedule));
         this.disposables.add(deps.documents.onDidChangePath.on(schedule));
         this.disposables.add(deps.editors.onDidChangeActiveEditor.on(schedule));
+        this.disposables.add(deps.editors.onDidChangeTabs.on(schedule));
     }
 
     dispose(): void {
@@ -45,8 +46,8 @@ export class OpenFilesTracker {
         if (root === null || this.paused) {
             return;
         }
-        const paths = this.deps.editors.allGroups.flatMap((group) => group.sessions.map((session) => session.path));
-        this.deps.settings.rememberOpenFiles(root, openFilesRecord(paths, this.deps.editors.activeEditor?.session.path ?? null));
+        const paths = this.deps.editors.allGroups.flatMap((group) => group.paths);
+        this.deps.settings.rememberOpenFiles(root, openFilesRecord(paths, this.deps.editors.activePath));
     }
 
     // Runs a folder switch with saving paused; the record of the folder being left is saved first.

@@ -15,6 +15,26 @@ source for Rust crates).
 | vscode-textmate | MIT |
 | vscode-oniguruma (includes the Oniguruma library, BSD-2-Clause) | MIT |
 | tm-grammars (grammar collection; see the grammars below) | MIT |
+| pdfjs-dist (PDF viewer; see the PDF viewer files below) | Apache-2.0 |
+| mammoth (Word viewer), with jszip (MIT or GPL-3.0-or-later, used under MIT), @xmldom/xmldom (MIT), lop (BSD-2-Clause), pako (MIT and Zlib) | BSD-2-Clause |
+| dompurify (cleans the Word viewer's HTML) | MPL-2.0 or Apache-2.0, used under Apache-2.0 |
+
+`npm ls --omit=dev --all` lists every package these pull in.
+
+## PDF viewer files
+
+The build copies these files from pdfjs-dist into `pdfjs/`, next to the app. Each folder
+keeps its license files.
+
+| Files | License |
+| --- | --- |
+| cmaps (character maps) | Apache-2.0, as part of pdf.js |
+| iccs (color profile) | CC0-1.0 |
+| wasm/openjpeg.wasm (JPEG 2000 decoder, OpenJPEG) | BSD-2-Clause |
+| wasm/jbig2.wasm (JBIG2 decoder, from PDFium) | BSD-3-Clause |
+| wasm/qcms_bg.wasm (color management, qcms) | MIT |
+| standard_fonts/Foxit*.pfb (from PDFium) | BSD-3-Clause |
+| standard_fonts/Liberation*.ttf | GPL-2.0 with the font embedding exception (LICENSE_LIBERATION) |
 
 ## Rust crates
 

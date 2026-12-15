@@ -9,6 +9,43 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-15
+
+### Added
+
+- Pictures, PDF files, Word documents (.docx), audio and video now open in read-only tabs
+  instead of as unreadable text. Pictures: PNG, JPEG, GIF, WebP, BMP, ICO and AVIF. Audio:
+  MP3, WAV, OGG, M4A and FLAC. Video: MP4, WebM and OGV. PDF pages keep their text
+  selectable, and pictures, PDF and Word tabs zoom with their toolbar buttons, Ctrl+wheel
+  and Ctrl+= / Ctrl+- / Ctrl+0. Older .doc files still open as text.
+- Close Folder in the File menu and the command palette. The next launch starts without a
+  folder instead of reopening it.
+- A tab menu on right click (long press on phones) with Close, Close Others, Close to the
+  Right, Close Saved, Close All, Copy Path and Copy Relative Path. Close Other Editors is
+  also in the File menu, and Close Saved Editors is in the command palette.
+- Middle-click closes a tab.
+- Check for Updates in the Help menu, and an Updates tab in Settings that shows the
+  installed version with a Check for Updates button.
+- When a newer release is out, an install button appears beside the minimize button. It
+  stays until you update, and pressing it offers the install.
+
+### Changed
+
+- Settings is split into tabs, each with an icon: Editor, Appearance, Files, Updates,
+  Keyboard and Extensions. Searching looks through every tab at once. Arrow keys move
+  between the tabs.
+- Every tab shows its close button, not only the active one, and on touch screens the
+  button is larger.
+- With the update setting on, Syntext looks for a new release at every launch and every
+  few hours, so the install button shows up without waiting a day. The notice itself still
+  comes at most once a day.
+- The title bar no longer has the side bar and panel buttons or the divider beside the
+  window buttons. Ctrl+B, Ctrl+J and the View menu still show and hide them.
+- The dotted grid behind the empty editor and the welcome screen is gone.
+- Menu items that cannot run right now, such as Close Folder with no folder open, are
+  dimmed.
+- Open tabs of pictures, PDF and Word files come back after a restart like text files do.
+
 ## [0.1.4] - 2026-12-15
 
 ### Added

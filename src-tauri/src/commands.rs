@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tauri::ipc::{Channel, InvokeBody, Request};
+use tauri::ipc::{Channel, InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State};
 
 use crate::error::{AppError, AppResult};
@@ -61,6 +61,14 @@ pub async fn fs_read_dir(path: String, workspace: SharedWorkspace<'_>) -> AppRes
 pub async fn fs_read_file(path: String, workspace: SharedWorkspace<'_>) -> AppResult<String> {
     let root = workspace.root()?;
     blocking(move || crate::fs::read_file(&root, &path)).await
+}
+
+// Bytes go back as a raw response, so a large PDF does not become a JSON number array.
+#[tauri::command]
+pub async fn fs_read_bytes(path: String, workspace: SharedWorkspace<'_>) -> AppResult<Response> {
+    let root = workspace.root()?;
+    let bytes = blocking(move || crate::fs::read_bytes(&root, &path)).await?;
+    Ok(Response::new(bytes))
 }
 
 #[tauri::command]

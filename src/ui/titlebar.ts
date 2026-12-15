@@ -1,23 +1,28 @@
 import { DisposableStore } from "../core/emitter";
 import { basename, pathSegments, relativePath } from "../core/paths";
+import type { Emitter } from "../core/emitter";
 import type { CommandRegistry } from "../app/command-registry";
-import type { Settings } from "../app/settings";
 import type { EditorArea } from "../editor/editor-area";
 import type { WindowControls } from "../platform/backend";
-import type { Shell } from "../shell/shell";
 import type { WorkspaceService } from "../workspace/workspace-service";
 import { appMenuItems } from "./app-menu";
 import { showContextMenu } from "./context-menu";
 import { h, iconButton } from "./dom";
 import { icon, type IconName } from "./icons";
 
+// A newer release that can be installed, shown as a button beside the window buttons.
+export interface UpdateNotice {
+    readonly availableVersion: string | null;
+    readonly onDidChangeAvailable: Emitter<void>;
+    showAvailable(): Promise<void>;
+}
+
 export interface TitlebarDependencies {
     commands: CommandRegistry;
     workspace: WorkspaceService;
     editors: EditorArea;
-    settings: Settings;
     window: WindowControls;
-    shell: Shell;
+    updates: UpdateNotice;
     // Phones get a smaller bar: quick actions and the file name, with views in the bottom bar.
     mobile: boolean;
     // Touch screens have no hover, so a long press shows the button's name through this instead.
@@ -35,16 +40,16 @@ interface TitleAction {
 
 /*
     The frameless window's title bar. On the desktop: the app menu and history buttons on the
-    left, the open folder's name in the middle (a button for Go to File), layout toggles and
-    window buttons on the right. Every button is an icon; its name is in the tooltip.
+    left, the open folder's name in the middle (a button for Go to File), and the window
+    buttons on the right, with an install button before them while an update is waiting.
+    Every button is an icon; its name is in the tooltip.
 */
 export class Titlebar {
     readonly element: HTMLElement;
     private readonly actions: TitleAction[] = [];
     private readonly commandCenterLabel = h("span", { className: "command-center-label" });
     private readonly breadcrumb = h("div", { className: "breadcrumb", attrs: { "data-tauri-drag-region": "" } });
-    private readonly sideBarToggle: HTMLButtonElement | null = null;
-    private readonly panelToggle: HTMLButtonElement | null = null;
+    private readonly updateButton: HTMLButtonElement;
     private readonly maximizeButton: HTMLButtonElement | null = null;
     private readonly disposables = new DisposableStore();
 
@@ -52,24 +57,20 @@ export class Titlebar {
         const left = h("div", { className: "titlebar-section left" });
         const right = h("div", { className: "titlebar-section right" });
         const center = h("div", { className: "titlebar-center", attrs: { "data-tauri-drag-region": "" } });
+        this.updateButton = iconButton({ icon: icon("download"), label: "Install Update", className: "update-button", onClick: () => void deps.updates.showAvailable() });
+        if (deps.showHint !== null) {
+            addLongPressHint(this.updateButton, deps.showHint);
+        }
 
         if (deps.mobile) {
             left.append(this.action("commandPalette", "Command Palette", "workbench.commandPalette"), this.action("folderOpen", "Open Folder", "file.openFolder"), this.action("fileSearch", "Go to File", "workbench.quickOpen"));
             center.append(this.breadcrumb);
-            right.append(this.action("settings", "Settings", "preferences.openSettings"));
+            right.append(this.updateButton, this.action("settings", "Settings", "preferences.openSettings"));
         } else {
             const menuButton = iconButton({ icon: icon("menu"), label: "Application Menu", onClick: () => this.openAppMenu(menuButton) });
             left.append(menuButton, this.action("arrowLeft", "Go Back", "navigate.back"), this.action("arrowRight", "Go Forward", "navigate.forward"));
             center.append(this.commandCenter());
-            this.sideBarToggle = this.action(this.sideBarIcon(), "Toggle Side Bar", "view.toggleFiles");
-            right.append(this.sideBarToggle);
-            if (deps.shell.panelViews.length > 0) {
-                this.panelToggle = this.action("panelBottom", "Toggle Panel", "view.togglePanel");
-                right.append(this.panelToggle);
-            }
-            for (const button of [this.sideBarToggle, this.panelToggle]) {
-                button?.classList.add("toggle");
-            }
+            right.append(this.updateButton);
         }
 
         if (deps.window.available) {
@@ -81,7 +82,7 @@ export class Titlebar {
                 maximize,
                 iconButton({ icon: icon("close"), label: "Close", className: "window-button close", onClick: () => void deps.window.close() }),
             );
-            right.append(h("div", { className: "titlebar-divider" }), windowControls);
+            right.append(windowControls);
             this.maximizeButton = maximize;
             deps.window.onResized(() => void this.updateMaximized());
             void this.updateMaximized();
@@ -98,17 +99,10 @@ export class Titlebar {
                 this.renderCommandCenter();
             }),
         );
-        this.disposables.add(deps.shell.onDidChangeLayout.on(() => this.updateToggles()));
-        this.disposables.add(
-            deps.settings.onDidChange.on((key) => {
-                if (key === "sideBarPosition" && this.sideBarToggle !== null) {
-                    this.sideBarToggle.replaceChildren(icon(this.sideBarIcon()));
-                }
-            }),
-        );
+        this.disposables.add(deps.updates.onDidChangeAvailable.on(() => this.renderUpdateButton()));
         this.renderBreadcrumb();
         this.renderCommandCenter();
-        this.updateToggles();
+        this.renderUpdateButton();
     }
 
     dispose(): void {
@@ -132,10 +126,6 @@ export class Titlebar {
             button.title = text;
             button.setAttribute("aria-label", text);
         }
-    }
-
-    private sideBarIcon(): IconName {
-        return this.deps.settings.get("sideBarPosition") === "right" ? "sideBarRight" : "sideBarLeft";
     }
 
     private openAppMenu(anchor: HTMLElement): void {
@@ -162,7 +152,7 @@ export class Titlebar {
             return;
         }
         const root = this.deps.workspace.root;
-        const active = this.deps.editors.activeEditor?.session.path ?? null;
+        const active = this.deps.editors.activePath;
         const segments: string[] = [];
         if (root !== null) {
             segments.push(basename(root));
@@ -185,15 +175,12 @@ export class Titlebar {
         this.breadcrumb.title = active ?? root ?? "";
     }
 
-    private updateToggles(): void {
-        const states: Array<[HTMLButtonElement | null, boolean]> = [
-            [this.sideBarToggle, this.deps.shell.visibleSideView !== null],
-            [this.panelToggle, this.deps.shell.visiblePanelView !== null],
-        ];
-        for (const [button, on] of states) {
-            button?.classList.toggle("active", on);
-            button?.setAttribute("aria-pressed", String(on));
-        }
+    private renderUpdateButton(): void {
+        const version = this.deps.updates.availableVersion;
+        this.updateButton.hidden = version === null;
+        const label = version === null ? "Install Update" : `Install Syntext ${version}`;
+        this.updateButton.title = label;
+        this.updateButton.setAttribute("aria-label", label);
     }
 
     private async updateMaximized(): Promise<void> {

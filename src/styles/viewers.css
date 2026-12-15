@@ -1,0 +1,303 @@
+/*
+    Read-only viewers that take the text editor's place in a tab: pictures, PDF, Word
+    documents, audio and video.
+*/
+.viewer-host {
+    display: none;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.editor-group.showing-viewer .viewer-host {
+    display: flex;
+}
+
+.viewer-content {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    outline: none;
+}
+
+.viewer {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.viewer-toolbar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 32px;
+    padding: 0 6px 0 12px;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--bg-1);
+}
+
+.viewer-status {
+    overflow: hidden;
+    color: var(--text-2);
+    font-size: var(--font-size-small);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.viewer-toolbar-actions {
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
+.viewer-toolbar-actions .icon-button {
+    color: var(--text-2);
+}
+
+.viewer-toolbar-actions .icon-button:hover {
+    color: var(--text-0);
+}
+
+.viewer-scroll {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+}
+
+.viewer-message {
+    margin: auto;
+    max-width: 420px;
+    padding: 24px;
+    color: var(--text-2);
+    font-size: var(--font-size-small);
+    line-height: 1.6;
+    text-align: center;
+}
+
+/* Pictures sit in the middle until they are larger than the tab, then scroll both ways. */
+.image-scroll {
+    display: flex;
+}
+
+.image-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 100%;
+    min-height: 100%;
+    margin: auto;
+    padding: 16px;
+}
+
+/* A checkerboard shows which parts of a picture are transparent. */
+.viewer-image {
+    flex: none;
+    max-width: none;
+    background-color: #fff;
+    background-image: linear-gradient(45deg, #e3e5e8 25%, transparent 25%, transparent 75%, #e3e5e8 75%), linear-gradient(45deg, #e3e5e8 25%, transparent 25%, transparent 75%, #e3e5e8 75%);
+    background-position:
+        0 0,
+        8px 8px;
+    background-size: 16px 16px;
+    box-shadow: var(--shadow-control);
+}
+
+.viewer-image.pixelated {
+    image-rendering: pixelated;
+}
+
+/* PDF pages, drawn on canvases with a text layer on top for selecting and copying. */
+.pdf-scroll {
+    background: var(--bg-0);
+}
+
+.pdf-pages {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    width: max-content;
+    min-width: 100%;
+    padding: 16px;
+}
+
+.pdf-page {
+    position: relative;
+    flex: none;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: var(--shadow-panel);
+}
+
+.pdf-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* pdf.js's own text layer rules, written out flat so older webviews without CSS nesting read them. */
+.pdf-page .textLayer {
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: clip;
+    line-height: 1;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-align: initial;
+    text-size-adjust: none;
+    -webkit-text-size-adjust: none;
+    forced-color-adjust: none;
+    transform-origin: 0 0;
+    color-scheme: only light;
+}
+
+.pdf-page .textLayer span,
+.pdf-page .textLayer br {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.pdf-page .textLayer > :not(.markedContent),
+.pdf-page .textLayer .markedContent span:not(.markedContent) {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    z-index: 1;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf-page .textLayer .markedContent {
+    display: contents;
+}
+
+.pdf-page .textLayer span[role="img"] {
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.pdf-page .textLayer ::selection {
+    background: rgba(0, 90, 255, 0.28);
+    color: transparent;
+}
+
+/* pdf.js adds this element at the end of the layer so a drag past the last line still selects. */
+.pdf-page .textLayer .endOfContent {
+    position: absolute;
+    inset: 100% 0 0;
+    z-index: 0;
+    display: block;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.pdf-page .textLayer.selecting .endOfContent {
+    top: 0;
+}
+
+/* Word documents read as a white page whatever the theme, since their colors assume one. */
+.docx-scroll {
+    background: var(--bg-0);
+}
+
+.docx-page {
+    box-sizing: border-box;
+    width: min(816px, calc(100% - 32px));
+    margin: 16px auto;
+    padding: 56px 64px;
+    background: #fff;
+    color: #1f2328;
+    font-family: Calibri, Carlito, "Segoe UI", "Liberation Sans", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+    box-shadow: var(--shadow-panel);
+    color-scheme: only light;
+}
+
+.docx-page h1,
+.docx-page h2,
+.docx-page h3,
+.docx-page h4 {
+    margin: 1.2em 0 0.5em;
+    line-height: 1.25;
+}
+
+.docx-page p {
+    margin: 0 0 0.8em;
+}
+
+.docx-page img {
+    max-width: 100%;
+    height: auto;
+}
+
+.docx-page table {
+    border-collapse: collapse;
+    margin: 0 0 1em;
+}
+
+.docx-page td,
+.docx-page th {
+    padding: 4px 8px;
+    border: 1px solid #c9cdd3;
+    vertical-align: top;
+}
+
+.docx-page a[href] {
+    color: #0b57d0;
+}
+
+.docx-empty {
+    color: #6b7280;
+    font-style: italic;
+}
+
+@media (max-width: 600px) {
+    .docx-page {
+        width: 100%;
+        margin: 0;
+        padding: 20px 18px;
+        box-shadow: none;
+    }
+}
+
+/* Audio and video use the webview's own player controls. */
+.media-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.viewer-media.video {
+    max-width: 100%;
+    max-height: 100%;
+    background: #000;
+}
+
+.viewer-media.audio {
+    width: min(480px, 100%);
+}

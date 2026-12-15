@@ -1,6 +1,6 @@
 import type { CommandRegistry } from "../app/command-registry";
 import type { Settings } from "../app/settings";
-import { DisposableStore, Emitter } from "../core/emitter";
+import { DisposableStore } from "../core/emitter";
 import { basename } from "../core/paths";
 import type { EditorArea } from "../editor/editor-area";
 import { ActivityBar, type ActivityItem } from "../ui/activity-bar";
@@ -59,7 +59,6 @@ function containerOf(view: SideViewId): SideContainerId {
 */
 export class DesktopShell implements Shell {
     readonly element: HTMLElement;
-    readonly onDidChangeLayout = new Emitter<void>();
     readonly panelViews: readonly PanelViewId[];
     readonly canSplitEditor = true;
 
@@ -165,14 +164,6 @@ export class DesktopShell implements Shell {
         this.disposables.dispose();
         this.activityBar.dispose();
         this.editorDock.dispose();
-    }
-
-    get visibleSideView(): SideViewId | null {
-        return this.state.sideBarVisible ? this.sideBar.shown : null;
-    }
-
-    get visiblePanelView(): PanelViewId | null {
-        return this.state.panelVisible ? this.panel.shown : null;
     }
 
     showSideView(view: SideViewId, focus: boolean): void {
@@ -339,7 +330,6 @@ export class DesktopShell implements Shell {
         this.activityBar.setActive(sideBarVisible ? this.sideBar.shown : null);
         this.sideBar.setVisible(sideBarVisible);
         this.panel.setVisible(panelVisible);
-        this.onDidChangeLayout.emit();
     }
 
     private save(): void {

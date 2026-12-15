@@ -2,6 +2,8 @@ import type { EditorView } from "@codemirror/view";
 import { Emitter } from "../core/emitter";
 import { basename } from "../core/paths";
 import type { AppDrag } from "../ui/drag-state";
+import type { ZoomStep } from "../viewers/viewer";
+import { viewerKindFor } from "../viewers/viewer-kinds";
 import type { DocumentManager } from "../workspace/document-manager";
 import type { DocumentSession } from "../workspace/document-session";
 import { EditorGroup, type EditorGroupHost, type OpenOptions } from "./editor-group";
@@ -42,6 +44,8 @@ export class EditorArea {
     readonly onDidRemoveGroup = new Emitter<EditorGroup>();
     readonly onDidChangeActiveEditor = new Emitter<ActiveEditor | null>();
     readonly onDidChangeActiveView = new Emitter<EditorView>();
+    // Any group's tabs were opened, closed, moved or renamed.
+    readonly onDidChangeTabs = new Emitter<void>();
 
     constructor(
         private readonly host: EditorGroupHost,
@@ -64,6 +68,11 @@ export class EditorArea {
         return this.focused === null || session === null ? null : { group: this.focused, session };
     }
 
+    // Path of the file shown in the focused group, whether as text or in a viewer.
+    get activePath(): string | null {
+        return this.focused?.activePath ?? null;
+    }
+
     get allGroups(): readonly EditorGroup[] {
         return this.groups;
     }
@@ -78,6 +87,7 @@ export class EditorArea {
                 this.onDidChangeActiveEditor.emit(this.activeEditor);
             }
         });
+        group.onDidChangeTabs.on(() => this.onDidChangeTabs.emit());
         group.onDidChangeView.on((view) => {
             if (this.focused === group) {
                 this.onDidChangeActiveView.emit(view);
@@ -102,23 +112,34 @@ export class EditorArea {
         return true;
     }
 
+    // Opens a file as text, or in a read-only viewer when it is a picture, PDF, document or media file.
     async openFile(path: string, options: OpenOptions & { recordHistory?: boolean } = {}): Promise<void> {
-        const session = await this.documents.open(path);
+        const kind = viewerKindFor(path);
+        const session = kind === null ? await this.documents.open(path) : null;
         if (options.recordHistory !== false) {
             this.pushHistory();
         }
         const group = this.focused ?? this.groups[0] ?? this.createGroup();
-        group.open(session, { ...options, focus: options.focus ?? true });
+        if (session === null && kind !== null) {
+            group.openViewer(path, kind, { index: options.index, focus: options.focus ?? true });
+        } else if (session !== null) {
+            group.open(session, { ...options, focus: options.focus ?? true });
+        }
         this.setFocused(group);
     }
 
     // Opens the active file in a new group beside the current one.
     splitActive(direction: SplitDirection = "right"): void {
         const current = this.activeEditor;
+        const source = this.focused;
+        const viewerPath = source?.activePath ?? null;
+        const viewerKind = viewerPath === null ? null : (source?.viewerKindOf(viewerPath) ?? null);
         const group = this.createGroup(this.focused, direction);
         if (current !== null) {
             const selection = current.group.view.state.selection.main;
             group.open(current.session, { selection: { anchor: selection.anchor, head: selection.head }, focus: true });
+        } else if (viewerPath !== null && viewerKind !== null) {
+            group.openViewer(viewerPath, viewerKind, { focus: true });
         }
     }
 
@@ -138,8 +159,12 @@ export class EditorArea {
         let position = index;
         for (const path of drag.files) {
             try {
-                const session = await this.documents.open(path);
-                target.open(session, { index: position, focus: true });
+                const kind = viewerKindFor(path);
+                if (kind === null) {
+                    target.open(await this.documents.open(path), { index: position, focus: true });
+                } else {
+                    target.openViewer(path, kind, { index: position, focus: true });
+                }
                 position = position === undefined ? undefined : position + 1;
             } catch (error: unknown) {
                 this.host.reportError(`Could not open ${basename(path)}`, error);
@@ -150,6 +175,15 @@ export class EditorArea {
 
     private moveEditor(path: string, sourceGroupId: string, target: EditorGroup, index?: number): void {
         const source = this.groupById(sourceGroupId);
+        const viewerKind = source?.viewerKindOf(path) ?? null;
+        if (source !== undefined && viewerKind !== null) {
+            target.openViewer(path, viewerKind, { index, focus: true });
+            this.setFocused(target);
+            if (source !== target) {
+                void source.closePath(path);
+            }
+            return;
+        }
         const session = this.documents.get(path);
         if (source === undefined || session === undefined || !source.sessions.includes(session)) {
             return;
@@ -174,6 +208,7 @@ export class EditorArea {
     async closeDeleted(path: string): Promise<void> {
         const deleted = this.documents.sessionsUnder(path).filter((session) => !session.isDirty);
         for (const group of [...this.groups]) {
+            group.closeViewersUnder(path);
             for (const session of deleted) {
                 await group.closeSession(session);
             }
@@ -185,8 +220,34 @@ export class EditorArea {
         this.focused?.activateRelative(step);
     }
 
+    // Viewer tabs follow a rename or move on disk; text tabs follow through their documents.
+    followMove(from: string, to: string): void {
+        const before = this.activePath;
+        for (const group of this.groups) {
+            group.followMove(from, to);
+        }
+        if (this.activePath !== before) {
+            this.onDidChangeActiveEditor.emit(this.activeEditor);
+        }
+    }
+
     async closeActiveEditor(): Promise<void> {
         await this.focused?.closeActive();
+    }
+
+    async closeOtherEditors(): Promise<void> {
+        await this.focused?.closeOthers();
+    }
+
+    async closeSavedEditors(): Promise<void> {
+        for (const group of this.groups) {
+            await group.closeSaved();
+        }
+    }
+
+    // Zooms the viewer in the focused group. False when it shows text, so the text size changes instead.
+    zoomActiveViewer(step: ZoomStep): boolean {
+        return this.focused?.zoomViewer(step) ?? false;
     }
 
     async saveActive(): Promise<void> {
@@ -250,7 +311,11 @@ export class EditorArea {
 
     private currentLocation(): EditorLocation | null {
         const editor = this.activeEditor;
-        return editor === null ? null : { path: editor.session.path, position: editor.group.view.state.selection.main.head };
+        if (editor !== null) {
+            return { path: editor.session.path, position: editor.group.view.state.selection.main.head };
+        }
+        const path = this.activePath;
+        return path === null ? null : { path, position: 0 };
     }
 
     private setFocused(group: EditorGroup | null): void {

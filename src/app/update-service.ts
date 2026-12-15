@@ -1,3 +1,4 @@
+import { Emitter } from "../core/emitter";
 import { errorMessage } from "../extensions/extension-service";
 import type { SystemBackend, UpdateSupport } from "../platform/backend";
 import { showChoice } from "../ui/modal";
@@ -20,37 +21,97 @@ export interface UpdateServiceDependencies {
 type UpdateDecision = "later" | "notes" | "install";
 
 /*
+    How a check reports what it finds. "manual" was asked for and always answers; "launch" offers
+    a new release in a notification; "quiet" only updates the title bar's install button.
+*/
+type CheckMode = "manual" | "launch" | "quiet";
+
+// While Syntext stays open, it looks again this often, so a long session still sees new releases.
+const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+interface AvailableUpdate {
+    release: ReleaseInfo;
+    support: UpdateSupport;
+}
+
+/*
     Looks for a newer release on the repository's GitHub Releases page and offers to install
     it. Nothing is downloaded or installed until the user agrees.
 */
 export class UpdateService {
     private checking = false;
+    private available: AvailableUpdate | null = null;
+    private recheckTimer: ReturnType<typeof setInterval> | null = null;
+    // Fired when a newer release is found, so the title bar can show its install button.
+    readonly onDidChangeAvailable = new Emitter<void>();
 
     constructor(private readonly deps: UpdateServiceDependencies) {}
 
-    // At launch: at most once a day, and only while the setting is on. Problems stay quiet.
+    // The newer version found by the last check, without a leading "v"; null when there is none.
+    get availableVersion(): string | null {
+        return this.available === null ? null : versionOf(this.available.release);
+    }
+
+    /*
+        At launch, while the setting is on. Every launch looks, so the install button appears;
+        the notification comes at most once a day. Problems stay quiet.
+    */
     async checkOnLaunch(): Promise<void> {
         const { settings } = this.deps;
-        if (!settings.get("checkForUpdates") || !isUpdateCheckDue(settings.get("lastUpdateCheck"), Date.now())) {
+        if (!settings.get("checkForUpdates")) {
             return;
         }
-        await this.check(false);
+        this.recheckTimer ??= setInterval(() => {
+            if (this.deps.settings.get("checkForUpdates")) {
+                void this.check("quiet");
+            }
+        }, RECHECK_INTERVAL_MS);
+        await this.check(isUpdateCheckDue(settings.get("lastUpdateCheck"), Date.now()) ? "launch" : "quiet");
     }
 
-    // From the command palette: says what it found, even when there is nothing new.
+    // From the menu, the command palette or Settings: says what it found, even when there is nothing new.
     checkNow(): Promise<void> {
-        return this.check(true);
+        return this.check("manual");
     }
 
-    private async check(manual: boolean): Promise<void> {
+    // The title bar's install button: asks again about the release the last check found.
+    async showAvailable(): Promise<void> {
+        if (this.available === null) {
+            await this.checkNow();
+            return;
+        }
+        await this.offer(this.available.release, this.available.support, "manual");
+    }
+
+    // The installed version, or null where Syntext cannot tell (the browser preview).
+    async currentVersion(): Promise<string | null> {
+        try {
+            return (await this.deps.system.updateSupport())?.currentVersion ?? null;
+        } catch (error: unknown) {
+            console.warn("Could not read the installed version.", error);
+            return null;
+        }
+    }
+
+    dispose(): void {
+        if (this.recheckTimer !== null) {
+            clearInterval(this.recheckTimer);
+            this.recheckTimer = null;
+        }
+    }
+
+    private async check(mode: CheckMode): Promise<void> {
         if (this.checking) {
+            if (mode === "manual") {
+                this.deps.notify("Syntext is already checking for updates.", "info");
+            }
             return;
         }
         this.checking = true;
         try {
-            await this.runCheck(manual);
+            await this.runCheck(mode);
         } catch (error: unknown) {
-            if (manual) {
+            if (mode === "manual") {
                 this.deps.notify(`Could not check for updates: ${errorMessage(error)}`, "error");
             } else {
                 console.warn("The update check failed.", error);
@@ -60,32 +121,46 @@ export class UpdateService {
         }
     }
 
-    private async runCheck(manual: boolean): Promise<void> {
+    private async runCheck(mode: CheckMode): Promise<void> {
         const support = await this.deps.system.updateSupport();
         if (support === null || support.repository === null) {
-            if (manual) {
+            if (mode === "manual") {
                 this.deps.notify("This build of Syntext cannot check for updates.", "info");
             }
             return;
         }
-        // Recorded before asking GitHub, so a failing network is tried once a day, not on every launch.
-        this.deps.settings.set("lastUpdateCheck", Date.now());
+        if (mode !== "quiet") {
+            // Recorded before asking GitHub, so a failing network is announced once a day, not on every launch.
+            this.deps.settings.set("lastUpdateCheck", Date.now());
+        }
         const release = await fetchLatestRelease(support.repository);
-        if (release === null || !isNewerVersion(release.tag, support.currentVersion)) {
-            if (manual) {
+        const newer = release !== null && isNewerVersion(release.tag, support.currentVersion) ? release : null;
+        this.setAvailable(newer === null ? null : { release: newer, support });
+        if (newer === null) {
+            if (mode === "manual") {
                 this.deps.notify(`Syntext ${support.currentVersion} is the latest version.`, "info");
             }
             return;
         }
-        await this.offer(release, support, manual);
+        if (mode !== "quiet") {
+            await this.offer(newer, support, mode);
+        }
+    }
+
+    private setAvailable(update: AvailableUpdate | null): void {
+        const before = this.availableVersion;
+        this.available = update;
+        if (this.availableVersion !== before) {
+            this.onDidChangeAvailable.emit();
+        }
     }
 
     /*
         A check the user started asks in a dialog. The daily check at launch shows a notification
         with the same choices instead, so it never takes the keyboard from a file being edited.
     */
-    private async offer(release: ReleaseInfo, support: UpdateSupport, manual: boolean): Promise<void> {
-        const version = release.tag.replace(/^v/, "");
+    private async offer(release: ReleaseInfo, support: UpdateSupport, mode: "manual" | "launch"): Promise<void> {
+        const version = versionOf(release);
         const title = `Syntext ${version} is available`;
         const canInstall = support.installer === "native" || (support.installer === "apk" && release.apk !== null);
         const decisions: Array<{ label: string; value: UpdateDecision; primary: boolean }> = canInstall
@@ -99,7 +174,7 @@ export class UpdateService {
                   { label: "Open Release Page", value: "notes", primary: true },
               ];
         const message = canInstall ? installMessage(release, support) : `You have ${support.currentVersion}. Download the new version from the release page.`;
-        if (!manual) {
+        if (mode === "launch") {
             const actions = decisions
                 .filter((decision) => decision.value !== "later")
                 .map((decision) => ({ label: decision.label, primary: decision.primary, run: () => void this.act(decision.value, release, support) }));
@@ -145,6 +220,10 @@ export class UpdateService {
             await system.openReleasePage(release.pageUrl);
         }
     }
+}
+
+function versionOf(release: ReleaseInfo): string {
+    return release.tag.replace(/^v/, "");
 }
 
 function installMessage(release: ReleaseInfo, support: UpdateSupport): string {

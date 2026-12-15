@@ -189,7 +189,7 @@ export const USER_SETTINGS: { readonly [K in UserSettingKey]: SettingDefinition<
         {
             group: "Updates",
             label: "Check for updates",
-            description: "Once a day, look for a newer Syntext release on GitHub and ask before installing it. Check for Updates in the command palette checks right away.",
+            description: "Look for a newer Syntext release on GitHub at launch and every few hours, and show an install button beside the window buttons when one is out. A notice comes at most once a day, and nothing installs without your yes.",
             keywords: ["update", "release", "version", "upgrade"],
         },
         true,

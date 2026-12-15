@@ -9,6 +9,8 @@ use crate::workspace::{path_to_string, resolve_existing, resolve_for_write, reso
 
 // Larger files freeze the editor and are almost never hand-edited source.
 pub const MAX_TEXT_FILE_BYTES: u64 = 16 * 1024 * 1024;
+// Files shown in a viewer (PDF, images, documents) are read whole into memory, so they are capped too.
+pub const MAX_VIEW_FILE_BYTES: u64 = 256 * 1024 * 1024;
 // Same heuristic git uses: a NUL byte near the start means the file is binary.
 pub const BINARY_SNIFF_BYTES: usize = 8 * 1024;
 
@@ -58,8 +60,16 @@ pub fn read_file(root: &Path, path: &str) -> AppResult<String> {
     read_text_file(&file, MAX_TEXT_FILE_BYTES)
 }
 
-// Reads a UTF-8 text file, refusing binary and oversized files with a message for the user.
-pub fn read_text_file(file: &Path, max_bytes: u64) -> AppResult<String> {
+// Reads any file as bytes, for the viewers. Oversized files are refused with a message for the user.
+pub fn read_bytes(root: &Path, path: &str) -> AppResult<Vec<u8>> {
+    let file = resolve_existing(root, path)?;
+    if file.is_dir() {
+        return Err(AppError::InvalidName(format!("{path} is a folder.")));
+    }
+    read_bounded(&file, MAX_VIEW_FILE_BYTES)
+}
+
+fn read_bounded(file: &Path, max_bytes: u64) -> AppResult<Vec<u8>> {
     let size = fs::metadata(file)?.len();
     if size > max_bytes {
         return Err(AppError::FileTooLarge {
@@ -78,6 +88,12 @@ pub fn read_text_file(file: &Path, max_bytes: u64) -> AppResult<String> {
             limit: max_bytes,
         });
     }
+    Ok(bytes)
+}
+
+// Reads a UTF-8 text file, refusing binary and oversized files with a message for the user.
+pub fn read_text_file(file: &Path, max_bytes: u64) -> AppResult<String> {
+    let bytes = read_bounded(file, max_bytes)?;
     decode_text(bytes).ok_or_else(|| AppError::BinaryFile(display_path(file)))
 }
 
@@ -172,6 +188,20 @@ mod tests {
         let text = root.join("big.txt");
         fs::write(&text, "0123456789").expect("write");
         assert!(matches!(read_text_file(&text, 4), Err(AppError::FileTooLarge { .. })));
+    }
+
+    #[test]
+    fn reads_binary_files_as_bytes() {
+        let (_dir, root) = root();
+        let binary = child(&root, "doc.pdf");
+        fs::write(&binary, [0x25, 0x50, 0, 0xff]).expect("write");
+        assert_eq!(read_bytes(&root, &binary).expect("read"), vec![0x25, 0x50, 0, 0xff]);
+        let folder = child(&root, "nested");
+        create_dir(&root, &folder).expect("mkdir");
+        assert!(matches!(read_bytes(&root, &folder), Err(AppError::InvalidName(_))));
+        let big = root.join("big.bin");
+        fs::write(&big, [1u8; 8]).expect("write");
+        assert!(matches!(read_bounded(&big, 4), Err(AppError::FileTooLarge { .. })));
     }
 
     #[test]

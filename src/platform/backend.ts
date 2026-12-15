@@ -48,6 +48,8 @@ export interface WorkspaceBackend {
     pickFile(startFolder: string | null): Promise<string | null>;
     readDir(path: string): Promise<DirEntry[]>;
     readFile(path: string): Promise<string>;
+    // The raw bytes of any file, for the viewers (PDF, pictures, documents).
+    readBytes(path: string): Promise<Uint8Array>;
     writeFile(path: string, contents: string): Promise<void>;
     createFile(path: string): Promise<void>;
     createDir(path: string): Promise<void>;

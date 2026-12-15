@@ -180,13 +180,17 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         buildLanguageSupport: (session) => buildLanguageSupport({ engine, extensions, languageId: session.languageId, path: session.path }),
         fileIcon: (path, languageId) => icons.fileIcon(path, languageId),
         confirmClose: (session) => confirmClose(session),
+        readBytes: (path) => workspace.readBytes(path),
         reportError,
         workspaceRoot: () => workspace.root,
         // Phones have no keyboard shortcuts to teach, so their empty editor keeps the plain hint.
         createStartActions: () => (platform.mobile ? null : new StartActions(commands)),
     };
     const editors = new EditorArea(editorHost, documents);
-    workspace.onDidMoveEntry.on(({ from, to }) => documents.followMove(from, to));
+    workspace.onDidMoveEntry.on(({ from, to }) => {
+        documents.followMove(from, to);
+        editors.followMove(from, to);
+    });
     workspace.onDidDeleteEntry.on((path) => void editors.closeDeleted(path));
     // Ctrl or Cmd click: the click has focused that editor's group, so the command uses it.
     const goToDefinitionAt = (view: EditorView, position: number): void => {
@@ -280,6 +284,17 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         });
     };
 
+    const closeFolder = async (): Promise<void> => {
+        if (workspace.root === null) {
+            return;
+        }
+        await openFiles.whilePaused(async () => {
+            if (await editors.closeAllEditors()) {
+                workspace.close();
+            }
+        });
+    };
+
     const quickOpen = new QuickOpen({
         input: quickInput,
         commands,
@@ -293,6 +308,7 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         recentFolders: () => settings.get("recentFolders"),
         openFolder: (path) => openFolder(path),
     });
+    const updates = new UpdateService({ system: backend.system, settings, notify, confirmRestart: () => confirmQuit(documents, reportError), offerInBackground: notifyWithActions });
     const settingsView = new SettingsView({
         settings,
         commands,
@@ -302,10 +318,10 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         colorThemes: () => extensions.themes().map(({ contribution }) => ({ value: contribution.id, label: contribution.label })),
         iconThemes: () => extensions.iconThemes().map(({ contribution }) => ({ value: contribution.id, label: contribution.label })),
         showExtensionsPanel: () => shell.showSideView("extensions", true),
+        updates,
     });
-    const context: CommandContext = { commands, settings, settingsView, workspace, documents, editors, extensions, quickOpen, shell, search, definitions, openFolder, notify };
+    const context: CommandContext = { commands, settings, settingsView, workspace, documents, editors, extensions, quickOpen, shell, search, definitions, openFolder, closeFolder, notify };
     registerBuiltinCommands(context);
-    const updates = new UpdateService({ system: backend.system, settings, notify, confirmRestart: () => confirmQuit(documents, reportError), offerInBackground: notifyWithActions });
     commands.register({ id: "help.checkForUpdates", title: "Check for Updates", category: "Help", run: () => updates.checkNow() });
 
     const host = new ExtensionHost(extensions, extensionHostEditor(editors, notify));
@@ -320,9 +336,8 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         commands,
         workspace,
         editors,
-        settings,
         window: backend.window,
-        shell,
+        updates,
         mobile: platform.mobile,
         showHint: platform.mobile ? (text) => notify(text) : null,
     });
@@ -387,7 +402,7 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         },
         reopenLastFolder: async () => {
             const last = settings.get("recentFolders")[0];
-            if (last !== undefined && workspace.root === null) {
+            if (last !== undefined && workspace.root === null && !settings.get("folderClosed")) {
                 await openFolder(last, false);
             }
         },

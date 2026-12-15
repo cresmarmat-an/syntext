@@ -27,7 +27,9 @@ const MENUS: ReadonlyArray<{ label: string; entries: readonly Entry[] }> = [
             { command: "file.saveAll" },
             "separator",
             { command: "editor.close" },
+            { command: "editor.closeOthers" },
             { command: "editor.closeAll" },
+            { command: "file.closeFolder" },
         ],
     },
     {
@@ -109,7 +111,7 @@ function menuEntries(commands: CommandRegistry, entries: readonly Entry[]): Menu
             continue;
         }
         const shortcut = commands.shortcutFor(entry.command);
-        items.push({ label: entry.label ?? title, ...(shortcut === null ? {} : { shortcut }), run: () => commands.execute(entry.command) });
+        items.push({ label: entry.label ?? title, ...(shortcut === null ? {} : { shortcut }), disabled: !commands.isEnabled(entry.command), run: () => commands.execute(entry.command) });
     }
     if (items[items.length - 1] === "separator") {
         items.pop();

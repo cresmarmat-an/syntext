@@ -1,12 +1,17 @@
 import { EditorSelection, EditorState, Transaction, type ChangeSet, type Extension, type StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { Emitter } from "../core/emitter";
-import { basename, dirname, pathSegments, relativePath } from "../core/paths";
+import { basename, dirname, isSameOrInside, pathSegments, rebasePath, relativePath } from "../core/paths";
 import { wheelDeltaPixels } from "../core/wheel";
+import { copyText } from "../ui/clipboard";
+import { showContextMenu, type MenuItem } from "../ui/context-menu";
 import { icon } from "../ui/icons";
 import { h } from "../ui/dom";
 import { currentAppDrag, endAppDrag, startAppDrag, type AppDrag } from "../ui/drag-state";
 import { logoMark } from "../ui/logo";
+import { onContextMenu } from "../ui/long-press";
+import { createViewer, type FileViewer, type ZoomStep } from "../viewers/viewer";
+import type { ViewerKind } from "../viewers/viewer-kinds";
 import type { DocumentManager } from "../workspace/document-manager";
 import { peerEdit, type DocumentReplica, type DocumentSession } from "../workspace/document-session";
 import { languageCompartment, preferencesCompartment, preferencesExtension, type EditorPreferences } from "./editor-setup";
@@ -19,6 +24,8 @@ export interface EditorGroupHost {
     buildLanguageSupport(session: DocumentSession): Promise<Extension>;
     fileIcon(path: string, languageId: string): Element;
     confirmClose(session: DocumentSession): Promise<CloseDecision>;
+    // File bytes for a viewer tab (picture, PDF, Word document, audio or video).
+    readBytes(path: string): Promise<Uint8Array>;
     reportError(message: string, error: unknown): void;
     // Clickable first steps for a group with no open file; null shows a plain hint instead.
     createStartActions(): { element: HTMLElement; dispose(): void } | null;
@@ -34,13 +41,19 @@ export interface OpenOptions {
     index?: number | undefined;
 }
 
+export interface ViewerOpenOptions {
+    focus?: boolean;
+    index?: number | undefined;
+}
+
 export interface TabDrop {
     drag: AppDrag;
     index: number;
 }
 
-// One open file inside a group. It is also a replica, so edits made elsewhere reach it.
-class EditorTab implements DocumentReplica {
+// One open text file inside a group. It is also a replica, so edits made elsewhere reach it.
+class TextTab implements DocumentReplica {
+    readonly type = "text";
     stash: EditorState | null;
     /*
         Where the tab was scrolled when it went to the background: the top line and the horizontal
@@ -62,10 +75,34 @@ class EditorTab implements DocumentReplica {
         this.cleanups.push(session.attach(this));
     }
 
+    get path(): string {
+        return this.session.path;
+    }
+
     applyPeerChanges(changes: ChangeSet): void {
         this.group.applyToTab(this, { changes, annotations: [peerEdit.of(true), Transaction.addToHistory.of(false)] });
     }
 }
+
+// One file shown read-only by a viewer: a picture, PDF, Word document, audio or video.
+class ViewerTab {
+    readonly type = "viewer";
+    readonly element: HTMLElement = h("div", { className: "editor-tab", attrs: { role: "tab" } });
+    // Holds the loading message, then the viewer; moved in and out of the group's viewer area.
+    readonly content: HTMLElement = h("div", { className: "viewer-content", attrs: { tabindex: "-1" } });
+    readonly cleanups: Array<() => void> = [];
+    viewer: FileViewer | null = null;
+    // Scroll offsets of the viewer while the tab is in the background.
+    scroll: { top: number; left: number } | null = null;
+    closed = false;
+
+    constructor(
+        public path: string,
+        readonly kind: ViewerKind,
+    ) {}
+}
+
+type GroupTab = TextTab | ViewerTab;
 
 let nextGroupId = 1;
 
@@ -79,14 +116,18 @@ export class EditorGroup {
     readonly view: EditorView;
     // Buttons at the end of the tab strip; the layout puts split, maximize and close here.
     readonly toolbar = h("div", { className: "editor-group-actions" });
+    private readonly viewerHost = h("div", { className: "viewer-host" });
     private readonly breadcrumbs = h("div", { className: "editor-breadcrumbs", attrs: { "aria-label": "File path" } });
     private readonly tabStrip: HTMLElement;
     private readonly emptyState: HTMLElement;
     private readonly startActions: { element: HTMLElement; dispose(): void } | null;
-    private tabs: EditorTab[] = [];
-    private active: EditorTab | null = null;
+    private tabs: GroupTab[] = [];
+    private active: GroupTab | null = null;
 
+    // The visible tab changed; carries its text session, or null for a viewer or no tab.
     readonly onDidChangeActive = new Emitter<DocumentSession | null>();
+    // Tabs were opened, closed, moved or renamed.
+    readonly onDidChangeTabs = new Emitter<void>();
     // Selection or text of the visible editor changed.
     readonly onDidChangeView = new Emitter<EditorView>();
     readonly onDidFocus = new Emitter<void>();
@@ -124,7 +165,7 @@ export class EditorGroup {
         );
         const viewHost = h("div", { className: "editor-host" });
         const header = h("div", { className: "editor-group-header" }, this.tabStrip, this.toolbar);
-        this.element = h("section", { className: "editor-group" }, header, this.breadcrumbs, viewHost, this.emptyState);
+        this.element = h("section", { className: "editor-group" }, header, this.breadcrumbs, viewHost, this.viewerHost, this.emptyState);
         this.view = new EditorView({
             parent: viewHost,
             state: EditorState.create({ doc: "" }),
@@ -136,11 +177,26 @@ export class EditorGroup {
     }
 
     get activeSession(): DocumentSession | null {
-        return this.active?.session ?? null;
+        return this.active?.type === "text" ? this.active.session : null;
+    }
+
+    // Path of the visible tab, text or viewer.
+    get activePath(): string | null {
+        return this.active?.path ?? null;
     }
 
     get sessions(): DocumentSession[] {
-        return this.tabs.map((tab) => tab.session);
+        return this.textTabs().map((tab) => tab.session);
+    }
+
+    // Paths of every tab in strip order, viewers included.
+    get paths(): string[] {
+        return this.tabs.map((tab) => tab.path);
+    }
+
+    viewerKindOf(path: string): ViewerKind | null {
+        const tab = this.tabs.find((candidate) => candidate.path === path);
+        return tab?.type === "viewer" ? tab.kind : null;
     }
 
     get isEmpty(): boolean {
@@ -148,11 +204,10 @@ export class EditorGroup {
     }
 
     open(session: DocumentSession, options: OpenOptions = {}): void {
-        let tab = this.tabs.find((candidate) => candidate.session === session);
+        let tab = this.textTabs().find((candidate) => candidate.session === session);
         if (tab === undefined) {
             tab = this.createTab(session);
-            const insertAt = options.index ?? (this.active === null ? this.tabs.length : this.tabs.indexOf(this.active) + 1);
-            this.tabs.splice(Math.min(Math.max(insertAt, 0), this.tabs.length), 0, tab);
+            this.insertTab(tab, options.index);
         } else if (options.index !== undefined) {
             this.moveTab(tab, options.index);
         }
@@ -163,6 +218,55 @@ export class EditorGroup {
         if (options.focus === true) {
             this.view.focus();
         }
+        this.onDidChangeTabs.emit();
+    }
+
+    // Opens a file in a read-only viewer tab, or shows the tab that already has it.
+    openViewer(path: string, kind: ViewerKind, options: ViewerOpenOptions = {}): void {
+        let tab = this.viewerTabs().find((candidate) => candidate.path === path);
+        if (tab === undefined) {
+            tab = this.createViewerTab(path, kind);
+            this.insertTab(tab, options.index);
+        } else if (options.index !== undefined) {
+            this.moveTab(tab, options.index);
+        }
+        this.activate(tab);
+        if (options.focus === true) {
+            this.focus();
+        }
+        this.onDidChangeTabs.emit();
+    }
+
+    // Applies a rename or move on disk to viewer tabs; text tabs follow their session.
+    followMove(from: string, to: string): void {
+        let changed = false;
+        for (const tab of this.viewerTabs()) {
+            if (isSameOrInside(from, tab.path)) {
+                tab.path = rebasePath(tab.path, from, to);
+                changed = true;
+            }
+        }
+        if (changed) {
+            this.render();
+            this.onDidChangeTabs.emit();
+        }
+    }
+
+    // Closes viewer tabs of files at or under `path`, after they were deleted.
+    closeViewersUnder(path: string): void {
+        for (const tab of this.viewerTabs().filter((candidate) => isSameOrInside(path, candidate.path))) {
+            void this.closeTab(tab);
+        }
+    }
+
+    // Zooms the visible viewer. False when a text file or nothing is shown, so the caller zooms text.
+    zoomViewer(step: ZoomStep): boolean {
+        const viewer = this.active?.type === "viewer" ? this.active.viewer : null;
+        if (viewer?.zoom === undefined) {
+            return this.active?.type === "viewer";
+        }
+        viewer.zoom(step);
+        return true;
     }
 
     reveal(anchor: number, head: number = anchor): void {
@@ -172,13 +276,20 @@ export class EditorGroup {
     }
 
     focus(): void {
-        if (this.active !== null) {
+        if (this.active?.type === "text") {
             this.view.focus();
+        } else if (this.active?.type === "viewer") {
+            this.active.content.focus({ preventScroll: true });
         }
     }
 
     async closeSession(session: DocumentSession): Promise<boolean> {
-        const tab = this.tabs.find((candidate) => candidate.session === session);
+        const tab = this.textTabs().find((candidate) => candidate.session === session);
+        return tab === undefined ? true : this.closeTab(tab);
+    }
+
+    async closePath(path: string): Promise<boolean> {
+        const tab = this.tabs.find((candidate) => candidate.path === path);
         return tab === undefined ? true : this.closeTab(tab);
     }
 
@@ -192,7 +303,7 @@ export class EditorGroup {
         const tab = this.tabs[index];
         if (tab !== undefined) {
             this.activate(tab);
-            this.view.focus();
+            this.focus();
         }
     }
 
@@ -202,17 +313,28 @@ export class EditorGroup {
 
     // Closes every tab, asking about unsaved files. Returns false if the user cancelled.
     async closeAll(): Promise<boolean> {
-        for (const tab of [...this.tabs]) {
-            if (!(await this.closeTab(tab))) {
-                return false;
-            }
-        }
-        return true;
+        return this.closeTabs([...this.tabs]);
+    }
+
+    // Closes every tab but the active one.
+    async closeOthers(): Promise<boolean> {
+        return this.closeTabs(this.tabs.filter((tab) => tab !== this.active));
+    }
+
+    // Closes the tabs after the active one.
+    async closeToRight(): Promise<boolean> {
+        const active = this.active;
+        return active === null ? true : this.closeTabs(this.tabs.slice(this.tabs.indexOf(active) + 1));
+    }
+
+    // Closes tabs without unsaved changes; viewers never have any.
+    async closeSaved(): Promise<boolean> {
+        return this.closeTabs(this.tabs.filter((tab) => tab.type === "viewer" || !tab.session.isDirty));
     }
 
     setPreferences(preferences: EditorPreferences): void {
         const effects = preferencesCompartment.reconfigure(preferencesExtension(preferences));
-        for (const tab of this.tabs) {
+        for (const tab of this.textTabs()) {
             this.applyToTab(tab, { effects });
         }
     }
@@ -228,7 +350,7 @@ export class EditorGroup {
     }
 
     // Applies a change to a tab, whether it is on screen or waiting in the background.
-    applyToTab(tab: EditorTab, spec: { changes?: ChangeSet; effects?: StateEffect<unknown>; annotations?: Array<ReturnType<typeof peerEdit.of>> }): void {
+    applyToTab(tab: TextTab, spec: { changes?: ChangeSet; effects?: StateEffect<unknown>; annotations?: Array<ReturnType<typeof peerEdit.of>> }): void {
         if (tab === this.active) {
             this.view.dispatch(spec);
         } else if (tab.stash !== null) {
@@ -238,33 +360,42 @@ export class EditorGroup {
         }
     }
 
+    private textTabs(): TextTab[] {
+        return this.tabs.filter((tab): tab is TextTab => tab.type === "text");
+    }
+
+    private viewerTabs(): ViewerTab[] {
+        return this.tabs.filter((tab): tab is ViewerTab => tab.type === "viewer");
+    }
+
+    // Puts a new tab at `index`, or after the active tab.
+    private insertTab(tab: GroupTab, index: number | undefined): void {
+        const insertAt = index ?? (this.active === null ? this.tabs.length : this.tabs.indexOf(this.active) + 1);
+        this.tabs.splice(Math.min(Math.max(insertAt, 0), this.tabs.length), 0, tab);
+    }
+
+    // Closes tabs one by one; stops and returns false when the user cancels a close.
+    private async closeTabs(tabs: readonly GroupTab[]): Promise<boolean> {
+        for (const tab of tabs) {
+            if (!(await this.closeTab(tab))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // Moves a tab to `index`, counted as if the tab were not in the strip yet.
-    private moveTab(tab: EditorTab, index: number): void {
+    private moveTab(tab: GroupTab, index: number): void {
         const from = this.tabs.indexOf(tab);
         this.tabs.splice(from, 1);
         const target = index > from ? index - 1 : index;
         this.tabs.splice(Math.min(Math.max(target, 0), this.tabs.length), 0, tab);
     }
 
-    private createTab(session: DocumentSession): EditorTab {
+    private createTab(session: DocumentSession): TextTab {
         const state = EditorState.create({ doc: session.doc, extensions: this.host.baseExtensions() });
-        const tab = new EditorTab(session, state, this);
-        tab.element.draggable = true;
-        tab.element.addEventListener("dragstart", (event) => {
-            startAppDrag({ kind: "editor", path: tab.session.path, sourceGroupId: this.id }, event.dataTransfer);
-            tab.element.classList.add("dragging");
-        });
-        tab.element.addEventListener("dragend", () => tab.element.classList.remove("dragging"));
-        tab.element.addEventListener("mousedown", (event) => {
-            if (event.button === 1) {
-                event.preventDefault();
-                void this.closeTab(tab);
-            }
-        });
-        tab.element.addEventListener("click", () => {
-            this.activate(tab);
-            this.view.focus();
-        });
+        const tab = new TextTab(session, state, this);
+        this.wireTab(tab);
         const dirtyListener = session.onDidChangeDirty.on(() => this.render());
         const languageListener = session.onDidChangeLanguage.on(() => this.loadLanguage(tab));
         const pathListener = session.onDidChangePath.on(() => this.render());
@@ -277,7 +408,80 @@ export class EditorGroup {
         return tab;
     }
 
-    private loadLanguage(tab: EditorTab): void {
+    private createViewerTab(path: string, kind: ViewerKind): ViewerTab {
+        const tab = new ViewerTab(path, kind);
+        this.wireTab(tab);
+        tab.content.append(h("div", { className: "viewer-message", text: `Opening ${basename(path)}` }));
+        this.host
+            .readBytes(path)
+            .then((bytes) => createViewer(kind, { path, bytes }))
+            .then(
+                (viewer) => {
+                    if (tab.closed) {
+                        viewer.dispose();
+                        return;
+                    }
+                    tab.viewer = viewer;
+                    tab.content.replaceChildren(viewer.element);
+                },
+                (error: unknown) => {
+                    if (tab.closed) {
+                        return;
+                    }
+                    const detail = error instanceof Error ? error.message : String(error);
+                    tab.content.replaceChildren(h("div", { className: "viewer-message", text: `${basename(path)} could not be opened. ${detail}` }));
+                },
+            );
+        return tab;
+    }
+
+    // Dragging, clicking, middle-click and the tab menu, the same for text and viewer tabs.
+    private wireTab(tab: GroupTab): void {
+        tab.element.draggable = true;
+        tab.element.addEventListener("dragstart", (event) => {
+            startAppDrag({ kind: "editor", path: tab.path, sourceGroupId: this.id }, event.dataTransfer);
+            tab.element.classList.add("dragging");
+        });
+        tab.element.addEventListener("dragend", () => tab.element.classList.remove("dragging"));
+        tab.element.addEventListener("mousedown", (event) => {
+            if (event.button === 1) {
+                event.preventDefault();
+                void this.closeTab(tab);
+            }
+        });
+        // Middle-click on Linux would also paste the selection into the editor.
+        tab.element.addEventListener("auxclick", (event) => {
+            if (event.button === 1) {
+                event.preventDefault();
+            }
+        });
+        tab.element.addEventListener("click", () => {
+            this.activate(tab);
+            this.focus();
+        });
+        tab.cleanups.push(onContextMenu(tab.element, (x, y) => this.openTabMenu(tab, x, y)));
+    }
+
+    private openTabMenu(tab: GroupTab, x: number, y: number): void {
+        this.activate(tab);
+        const index = this.tabs.indexOf(tab);
+        const root = this.host.workspaceRoot();
+        const items: MenuItem[] = [
+            { label: "Close", icon: "close", shortcut: "Ctrl+W", run: () => void this.closeTab(tab) },
+            { label: "Close Others", run: () => void this.closeOthers(), disabled: this.tabs.length < 2 },
+            { label: "Close to the Right", run: () => void this.closeToRight(), disabled: index === this.tabs.length - 1 },
+            { label: "Close Saved", run: () => void this.closeSaved() },
+            { label: "Close All", run: () => void this.closeAll() },
+            "separator",
+            { label: "Copy Path", icon: "copy", run: () => void copyText(tab.path) },
+        ];
+        if (root !== null && isSameOrInside(root, tab.path)) {
+            items.push({ label: "Copy Relative Path", run: () => void copyText(relativePath(root, tab.path)) });
+        }
+        showContextMenu(items, x, y);
+    }
+
+    private loadLanguage(tab: TextTab): void {
         const request = ++tab.languageRequest;
         this.host
             .buildLanguageSupport(tab.session)
@@ -290,14 +494,15 @@ export class EditorGroup {
             .catch((error: unknown) => this.host.reportError(`Language support for ${basename(tab.session.path)} failed to load.`, error));
     }
 
-    private activate(tab: EditorTab): void {
+    private activate(tab: GroupTab): void {
         if (tab === this.active) {
             this.render();
             return;
         }
-        if (this.active !== null) {
-            this.active.stash = this.view.state;
-            this.active.scroll = this.view.scrollSnapshot();
+        this.deactivateCurrent();
+        if (tab.type === "viewer") {
+            this.showViewer(tab);
+            return;
         }
         const state = tab.stash;
         tab.stash = null;
@@ -322,8 +527,66 @@ export class EditorGroup {
         this.onDidChangeActive.emit(tab.session);
     }
 
-    private async closeTab(tab: EditorTab): Promise<boolean> {
-        const session = tab.session;
+    // Puts the visible tab in the background, keeping its text state or viewer scroll.
+    private deactivateCurrent(): void {
+        const current = this.active;
+        if (current?.type === "text") {
+            current.stash = this.view.state;
+            current.scroll = this.view.scrollSnapshot();
+            // The hidden view must not keep handing edits to a tab that is in the background.
+            this.view.setState(EditorState.create({ doc: "" }));
+        } else if (current?.type === "viewer") {
+            const scroller = current.content.querySelector<HTMLElement>(".viewer-scroll");
+            current.scroll = scroller === null ? null : { top: scroller.scrollTop, left: scroller.scrollLeft };
+            current.content.remove();
+        }
+        this.active = null;
+    }
+
+    private showViewer(tab: ViewerTab): void {
+        this.active = tab;
+        this.viewerHost.replaceChildren(tab.content);
+        const scroll = tab.scroll;
+        tab.scroll = null;
+        if (scroll !== null) {
+            requestAnimationFrame(() => {
+                const scroller = tab.content.querySelector<HTMLElement>(".viewer-scroll");
+                scroller?.scrollTo(scroll.left, scroll.top);
+            });
+        }
+        this.render();
+        this.onDidChangeActive.emit(null);
+    }
+
+    private async closeTab(tab: GroupTab): Promise<boolean> {
+        if (tab.type === "text" && !(await this.settleUnsaved(tab.session))) {
+            return false;
+        }
+        const index = this.tabs.indexOf(tab);
+        if (index < 0) {
+            return true;
+        }
+        this.tabs.splice(index, 1);
+        this.releaseTab(tab);
+        if (tab === this.active) {
+            this.deactivateCurrent();
+            const next = this.tabs[Math.min(index, this.tabs.length - 1)];
+            if (next !== undefined) {
+                this.activate(next);
+            } else {
+                this.render();
+                this.onDidChangeActive.emit(null);
+                this.onDidBecomeEmpty.emit();
+            }
+        } else {
+            this.render();
+        }
+        this.onDidChangeTabs.emit();
+        return true;
+    }
+
+    // Asks about unsaved edits before the last tab of a file closes. False if the user cancelled.
+    private async settleUnsaved(session: DocumentSession): Promise<boolean> {
         if (session.isDirty && session.replicaCount === 1) {
             const decision = await this.host.confirmClose(session);
             if (decision === "cancel") {
@@ -338,40 +601,26 @@ export class EditorGroup {
                 }
             }
         }
-        const index = this.tabs.indexOf(tab);
-        if (index < 0) {
-            return true;
-        }
-        this.tabs.splice(index, 1);
-        this.releaseTab(tab);
-        if (tab === this.active) {
-            this.active = null;
-            const next = this.tabs[Math.min(index, this.tabs.length - 1)];
-            if (next !== undefined) {
-                this.activate(next);
-            } else {
-                this.view.setState(EditorState.create({ doc: "" }));
-                this.render();
-                this.onDidChangeActive.emit(null);
-                this.onDidBecomeEmpty.emit();
-            }
-        } else {
-            this.render();
-        }
         return true;
     }
 
-    private releaseTab(tab: EditorTab): void {
+    private releaseTab(tab: GroupTab): void {
         for (const cleanup of tab.cleanups) {
             cleanup();
         }
-        this.host.documents.release(tab.session);
+        if (tab.type === "text") {
+            this.host.documents.release(tab.session);
+        } else {
+            tab.closed = true;
+            tab.viewer?.dispose();
+            tab.viewer = null;
+        }
     }
 
     private handleTransactions(transactions: readonly Transaction[], view: EditorView): void {
         view.update(transactions);
         const tab = this.active;
-        if (tab === null) {
+        if (tab?.type !== "text") {
             return;
         }
         for (const transaction of transactions) {
@@ -429,13 +678,14 @@ export class EditorGroup {
 
     private render(): void {
         this.element.classList.toggle("is-empty", this.tabs.length === 0);
+        this.element.classList.toggle("showing-viewer", this.active?.type === "viewer");
         const nameCounts = new Map<string, number>();
         for (const tab of this.tabs) {
-            const name = basename(tab.session.path);
+            const name = basename(tab.path);
             nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
         }
         for (const tab of this.tabs) {
-            this.renderTab(tab, (nameCounts.get(basename(tab.session.path)) ?? 0) > 1);
+            this.renderTab(tab, (nameCounts.get(basename(tab.path)) ?? 0) > 1);
         }
         this.tabStrip.replaceChildren(...this.tabs.map((tab) => tab.element));
         this.active?.element.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -444,7 +694,7 @@ export class EditorGroup {
 
     // The active file's path inside the open folder, one segment per folder.
     private renderBreadcrumbs(): void {
-        const path = this.active?.session.path ?? null;
+        const path = this.active?.path ?? null;
         if (path === null) {
             this.breadcrumbs.replaceChildren();
             return;
@@ -463,21 +713,25 @@ export class EditorGroup {
         this.breadcrumbs.title = path;
     }
 
-    private renderTab(tab: EditorTab, showFolder: boolean): void {
-        const session = tab.session;
+    private renderTab(tab: GroupTab, showFolder: boolean): void {
+        const path = tab.path;
         const isActive = tab === this.active;
+        const dirty = tab.type === "text" && tab.session.isDirty;
         tab.element.classList.toggle("active", isActive);
-        tab.element.classList.toggle("dirty", session.isDirty);
+        tab.element.classList.toggle("dirty", dirty);
         tab.element.setAttribute("aria-selected", String(isActive));
-        tab.element.title = session.path;
-        const close = h("button", { className: "editor-tab-close", title: "Close", attrs: { type: "button", "aria-label": `Close ${basename(session.path)}` } }, icon("close"), icon("circle", "icon dirty-dot"));
+        tab.element.title = tab.type === "viewer" ? `${path} (read-only)` : path;
+        const close = h("button", { className: "editor-tab-close", title: "Close (Ctrl+W)", attrs: { type: "button", "aria-label": `Close ${basename(path)}` } }, icon("close"), icon("circle", "icon dirty-dot"));
+        // The close button must not start a tab drag or activate the tab first.
+        close.addEventListener("mousedown", (event) => event.stopPropagation());
         close.addEventListener("click", (event) => {
             event.stopPropagation();
             void this.closeTab(tab);
         });
-        tab.element.replaceChildren(this.host.fileIcon(session.path, session.languageId), h("span", { className: "editor-tab-name", text: basename(session.path) }));
+        const languageId = tab.type === "text" ? tab.session.languageId : "plaintext";
+        tab.element.replaceChildren(this.host.fileIcon(path, languageId), h("span", { className: "editor-tab-name", text: basename(path) }));
         if (showFolder) {
-            tab.element.append(h("span", { className: "editor-tab-folder", text: basename(dirname(session.path)) }));
+            tab.element.append(h("span", { className: "editor-tab-folder", text: basename(dirname(path)) }));
         }
         tab.element.append(close);
     }

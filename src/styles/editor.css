@@ -160,8 +160,9 @@
     color: var(--text-0);
 }
 
+/* Every tab shows its close button, faint until the tab is active or hovered. */
 .editor-tab-close .icon:not(.dirty-dot) {
-    visibility: hidden;
+    opacity: 0.45;
 }
 
 .editor-tab-close .dirty-dot {
@@ -173,7 +174,23 @@
 
 .editor-tab.active .editor-tab-close .icon:not(.dirty-dot),
 .editor-tab:hover .editor-tab-close .icon:not(.dirty-dot) {
-    visibility: visible;
+    opacity: 1;
+}
+
+/* A finger needs a bigger target than the 20 pixel button. */
+@media (pointer: coarse) {
+    .editor-tab {
+        padding-right: 2px;
+    }
+
+    .editor-tab-close {
+        width: 30px;
+        height: 30px;
+    }
+
+    .editor-tab-close .icon:not(.dirty-dot) {
+        opacity: 0.8;
+    }
 }
 
 /* A dirty tab shows a dot in place of the close button until hovered. */
@@ -191,7 +208,6 @@
 
 .editor-tab.dirty .editor-tab-close:hover .icon:not(.dirty-dot) {
     display: block;
-    visibility: visible;
 }
 
 /*
@@ -206,7 +222,8 @@
     display: flex;
 }
 
-.editor-group.is-empty .editor-host {
+.editor-group.is-empty .editor-host,
+.editor-group.showing-viewer .editor-host {
     display: none;
 }
 
@@ -218,8 +235,6 @@
     justify-content: center;
     gap: 14px;
     color: var(--text-2);
-    background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
-    background-size: 18px 18px;
 }
 
 .editor-group.is-empty .editor-empty {

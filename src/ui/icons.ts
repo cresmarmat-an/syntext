@@ -35,7 +35,6 @@ const ICON_PATHS = {
     collapse: '<path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/>',
     command: '<path d="M9 9h6v6H9zM9 9V7a2 2 0 1 0-2 2zM15 9V7a2 2 0 1 1 2 2zM9 15v2a2 2 0 1 1-2-2zM15 15v2a2 2 0 1 0 2-2z"/>',
     settings: '<path d="M18.2 9.9L20.4 10.4L20.4 13.6L18.2 14.1L17.9 14.9L19.1 16.8L16.8 19.1L14.9 17.9L14.1 18.2L13.6 20.4L10.4 20.4L9.9 18.2L9.1 17.9L7.2 19.1L4.9 16.8L6.1 14.9L5.8 14.1L3.6 13.6L3.6 10.4L5.8 9.9L6.1 9.1L4.9 7.2L7.2 4.9L9.1 6.1L9.9 5.8L10.4 3.6L13.6 3.6L14.1 5.8L14.9 6.1L16.8 4.9L19.1 7.2L17.9 9.1z"/><circle cx="12" cy="12" r="2.8"/>',
-    panelBottom: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 14.5h17"/>',
     windowMinimize: '<path d="M6.5 12.5h11"/>',
     windowMaximize: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',
     windowRestore: '<rect x="6.5" y="8.5" width="9" height="9" rx="1.5"/><path d="M9 6.5h7a1.5 1.5 0 0 1 1.5 1.5v7"/>',
@@ -61,9 +60,20 @@ const ICON_PATHS = {
     warning: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17v.2"/>',
     error: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>',
     bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
-    sideBarLeft: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
-    sideBarRight: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15"/>',
     output: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 9h9M7.5 12.5h6M7.5 16h8"/>',
+    zoomIn: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5"/>',
+    zoomOut: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5"/>',
+    // "1:1", for showing a picture or page at its real size.
+    actualSize: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M8 10l1.5-1v6M15 10l1.5-1v6M12 11v.2M12 14v.2"/>',
+    fitPage: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2"/>',
+    // A pen, for the editor's settings.
+    edit: '<path d="M14.5 5.5l4 4L9 19H5v-4z"/><path d="M12.5 7.5l4 4"/>',
+    palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.5-1.8-.4-1.2.3-2.2 1.5-2.2h2a3.5 3.5 0 0 0 3.5-3.5c0-5.2-3.8-9.5-8.5-9.5z"/><circle cx="7.8" cy="11.5" r="1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="8" r="1" fill="currentColor" stroke="none"/>',
+    keyboard: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><path d="M6 10h.5M9 10h.5M12 10h.5M15 10h.5M18 10h.5M6 13h.5M18 13h.5M9 13h6"/>',
+    // An arrow into a tray: an update is ready to install.
+    download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 16.5v1.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1.5"/>',
+    folderClose: '<path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2h7.4a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10 11.5l4 4M14 11.5l-4 4"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

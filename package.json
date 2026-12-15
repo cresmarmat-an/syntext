@@ -1,7 +1,7 @@
 {
   "name": "syntext",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Syntext: a lightweight text editor for desktop and Android.",
   "license": "Apache-2.0",
   "type": "module",
@@ -29,6 +29,9 @@
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "dockview-core": "^8.11.1",
+    "dompurify": "^3.5.1",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
     "tm-grammars": "^1.32.22",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.4.1"

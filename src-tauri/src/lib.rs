@@ -55,6 +55,7 @@ pub fn run() {
             commands::workspace_open,
             commands::fs_read_dir,
             commands::fs_read_file,
+            commands::fs_read_bytes,
             commands::fs_write_file,
             commands::fs_create_file,
             commands::fs_create_dir,

@@ -18,7 +18,8 @@ It opens plain text the moment you need it, and colors and understands code when
 code: syntax highlighting, search across a folder, quick navigation and, on the desktop, a
 built-in terminal. On the desktop it runs in a frameless window with a side bar for files,
 search and extensions, editor tabs you can split and drag, and a bottom panel for the
-terminal and output; on a phone the same views open as bottom sheets. You can teach it new
+terminal and output; on a phone the same views open as bottom sheets. Pictures, PDF files,
+Word documents, audio and video open in read-only tabs beside your text. You can teach it new
 languages, themes and commands with extensions you write yourself; see
 [Writing Syntext extensions](docs/extensions.md).
 
