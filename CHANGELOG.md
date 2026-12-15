@@ -9,6 +9,45 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+### Added
+
+- A new desktop layout. A bar of view icons on the window edge switches the side bar between
+  Explorer, Search and Extensions; clicking the active icon hides the side bar. The Explorer
+  shows the folder tree with a collapsible Outline section under it.
+- A bottom panel with Terminal and Output tabs. Ctrl+J shows or hides it, and it can be
+  maximized to fill the editor space. Terminal tabs appear only when two or more terminals
+  are open.
+- An Output view that keeps every notification from this session, so a message that
+  disappeared before you read it can still be found. Ctrl+Shift+U opens it, and the bell in
+  the status bar shows how many warnings and errors you have not seen.
+- A menu button in the title bar with File, Edit, View, Go, Preferences and Help menus, each
+  showing its shortcuts.
+- A search box in the middle of the title bar that shows the open folder and opens Go to
+  File when clicked.
+- Breadcrumbs above the editor with the open file's folder path, with a setting to hide them.
+- A Side bar position setting to put the view icons and side bar on the right.
+- Undo, Redo, Find and Replace in File, Close All Editors and Reset Layout commands.
+- The size of the side bar and the panel, and which views were open, are kept between
+  launches.
+
+### Changed
+
+- The whole interface is flatter: no rounded cards or gaps between parts, thin separators,
+  and uppercase section titles. The tab of the open file in the group you are working in
+  has an accent line, and the buttons of other groups are dimmed.
+- On phones the editor fills the width with no frame around it, and the folder path above
+  the text is hidden because the title bar already shows it.
+- The app icon is the bare Syntext mark with no rounded square behind it. On Android the
+  adaptive icon background is transparent, and a monochrome icon is included for themed
+  icons.
+
+### Fixed
+
+- An extra empty editor group could appear beside the editor at startup, because the first
+  group was added to the layout twice.
+- Split editor groups were restored at launch as empty groups, because reopened files all go
+  to one group. Splits are no longer restored.
+
 ## [0.1.3] - 2026-12-14
 
 ### Added

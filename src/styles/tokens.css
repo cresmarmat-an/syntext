@@ -1,7 +1,8 @@
 /*
-    Design tokens. Surfaces step up in lightness (bg-0 is the window, bg-3 a hovered control),
-    and panels are lifted off the window with a hairline border and a soft layered shadow,
-    so the workbench reads as stacked cards instead of a flat sheet.
+    Design tokens. Surfaces step up in lightness (bg-0 is the window frame, bg-3 a hovered
+    control). The desktop workbench is flat: areas meet edge to edge and are told apart by
+    their surface and a hairline border. Shadows are kept for things that float: menus,
+    dialogs and the phone's sheets.
 */
 :root {
     --font-ui: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Roboto", "Ubuntu", sans-serif;
@@ -15,9 +16,11 @@
     --radius: 8px;
     --radius-large: 12px;
     --gap: 8px;
-    --titlebar-height: 40px;
-    --statusbar-height: 26px;
-    --panel-header-height: 34px;
+    --titlebar-height: 36px;
+    --statusbar-height: 24px;
+    --panel-header-height: 35px;
+    --activity-bar-width: 48px;
+    --editor-tabs-height: 35px;
     --row-height: 24px;
     --transition-fast: 120ms ease;
 }

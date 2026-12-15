@@ -1,3 +1,6 @@
+import { redo, undo } from "@codemirror/commands";
+import { openSearchPanel } from "@codemirror/search";
+import type { EditorView } from "@codemirror/view";
 import { DisposableStore } from "../core/emitter";
 import { basename, dirname, isSameOrInside, joinPath, validateEntryName } from "../core/paths";
 import type { EditorArea } from "../editor/editor-area";
@@ -6,7 +9,7 @@ import { openLocation } from "../editor/navigation";
 import type { ExtensionService } from "../extensions/extension-service";
 import type { ExtensionHost } from "../extensions/host/extension-host";
 import type { Shell } from "../shell/shell";
-import type { FilesPanel } from "../ui/panels/files-panel";
+import type { SearchView } from "../ui/panels/search-view";
 import { showChoice, showPrompt } from "../ui/modal";
 import type { SettingsView } from "../ui/settings/settings-view";
 import type { DocumentManager } from "../workspace/document-manager";
@@ -26,15 +29,15 @@ export interface CommandContext {
     extensions: ExtensionService;
     quickOpen: QuickOpen;
     shell: Shell;
-    files: FilesPanel;
+    search: SearchView;
     definitions: DefinitionSources;
     openFolder(path: string): Promise<void>;
     notify(message: string, kind: "info" | "warning" | "error"): void;
 }
 
 /*
-    Commands the palette shows and keys trigger. Shortcuts follow VS Code where one exists so
-    muscle memory carries over; "mod" is Ctrl, or Cmd on macOS.
+    Commands the palette shows and keys trigger. Shortcuts follow the ones common across desktop
+    code editors where one exists, so muscle memory carries over; "mod" is Ctrl, or Cmd on macOS.
 */
 export function registerBuiltinCommands(context: CommandContext): void {
     const { commands, editors, shell, quickOpen } = context;
@@ -54,15 +57,22 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "file.openRecentFolder", title: "Open Recent Folder", category: "File", run: () => quickOpen.pickRecentFolder() },
         { id: "file.openDefaultFolder", title: "Open Syntext Folder", category: "File", run: () => openDefaultFolder(context) },
         { id: "editor.close", title: "Close Editor", category: "View", keybinding: "mod+w", run: () => editors.closeActiveEditor() },
+        { id: "editor.closeAll", title: "Close All Editors", category: "View", run: () => editors.closeAllEditors() },
+        // The editor handles its own undo and find keys; these are for the app menu and the palette.
+        { id: "edit.undo", title: "Undo", category: "Edit", run: () => runOnEditor(context, undo) },
+        { id: "edit.redo", title: "Redo", category: "Edit", run: () => runOnEditor(context, redo) },
+        { id: "edit.find", title: "Find and Replace in File", category: "Edit", run: () => runOnEditor(context, openSearchPanel) },
         { id: "editor.next", title: "Show Next Editor", category: "View", keybinding: "ctrl+tab", run: () => editors.showRelativeEditor(1) },
         { id: "editor.previous", title: "Show Previous Editor", category: "View", keybinding: "ctrl+shift+tab", run: () => editors.showRelativeEditor(-1) },
         { id: "editor.nextAlternate", title: "Show Next Editor", category: "View", keybinding: "mod+pagedown", hidden: true, run: () => editors.showRelativeEditor(1) },
         { id: "editor.previousAlternate", title: "Show Previous Editor", category: "View", keybinding: "mod+pageup", hidden: true, run: () => editors.showRelativeEditor(-1) },
-        { id: "view.showExplorer", title: "Show Explorer", category: "View", keybinding: "mod+shift+e", run: () => shell.showFilesTab("explorer", true) },
+        { id: "view.showExplorer", title: "Show Explorer", category: "View", keybinding: "mod+shift+e", run: () => shell.showSideView("explorer", true) },
         { id: "view.showSearch", title: "Search in Files", category: "View", keybinding: "mod+shift+f", run: () => showSearch(context) },
-        { id: "view.showOutline", title: "Show Outline", category: "View", run: () => shell.showFilesTab("outline", true) },
-        { id: "view.toggleFiles", title: "Toggle Files Panel", category: "View", keybinding: "mod+b", run: () => shell.togglePanel("files") },
-        { id: "view.toggleExtensions", title: "Toggle Extensions Panel", category: "View", keybinding: "mod+shift+x", run: () => shell.togglePanel("extensions") },
+        { id: "view.showOutline", title: "Show Outline", category: "View", run: () => shell.showSideView("outline", true) },
+        // The id predates the side bar; it stays so shortcuts people changed keep working.
+        { id: "view.toggleFiles", title: "Toggle Side Bar", category: "View", keybinding: "mod+b", run: () => shell.toggleSideBar() },
+        { id: "view.toggleExtensions", title: "Show Extensions", category: "View", keybinding: "mod+shift+x", run: () => shell.toggleSideView("extensions") },
+        { id: "view.showOutput", title: "Show Output", category: "View", keybinding: "mod+shift+u", run: () => shell.showPanelView("output", true) },
         { id: "editor.toggleWordWrap", title: "Toggle Word Wrap", category: "View", keybinding: "alt+z", run: () => context.settings.set("wordWrap", !context.settings.get("wordWrap")) },
         { id: "view.zoomIn", title: "Increase Editor Font Size", category: "View", keybinding: "mod+=", run: () => changeFontSize(context, 1) },
         // Ctrl++ for keyboards where plus needs Shift, and for the number pad's plus key.
@@ -74,7 +84,7 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "preferences.colorTheme", title: "Color Theme", category: "Preferences", run: () => quickOpen.pickColorTheme() },
         { id: "preferences.iconTheme", title: "File Icon Theme", category: "Preferences", run: () => quickOpen.pickIconTheme() },
         { id: "editor.changeLanguage", title: "Change Language Mode", category: "Editor", run: () => quickOpen.pickLanguage() },
-        { id: "view.resetLayout", title: "Reset Panel Layout", category: "View", run: () => shell.resetLayout() },
+        { id: "view.resetLayout", title: "Reset Layout", category: "View", run: () => shell.resetLayout() },
     ];
     if (context.settingsView.hasKeyboardSection) {
         definitions.push({ id: "preferences.keyboardShortcuts", title: "Keyboard Shortcuts", category: "Preferences", run: () => context.settingsView.openSection("Keyboard") });
@@ -82,8 +92,11 @@ export function registerBuiltinCommands(context: CommandContext): void {
     if (context.workspace.canPickFiles) {
         definitions.push({ id: "file.openFile", title: "Open File", category: "File", run: () => pickAndOpenFile(context) });
     }
-    if (shell.availablePanels.includes("terminal")) {
-        definitions.push({ id: "view.toggleTerminal", title: "Toggle Terminal", category: "View", keybinding: "ctrl+`", run: () => shell.togglePanel("terminal") });
+    if (shell.panelViews.includes("terminal")) {
+        definitions.push({ id: "view.toggleTerminal", title: "Toggle Terminal", category: "View", keybinding: "ctrl+`", run: () => shell.togglePanelView("terminal") });
+    }
+    if (shell.canSplitEditor) {
+        definitions.push({ id: "view.togglePanel", title: "Toggle Panel", category: "View", keybinding: "mod+j", run: () => shell.togglePanel() });
     }
     if (shell.canSplitEditor) {
         definitions.push(
@@ -232,15 +245,25 @@ async function openDefaultFolder(context: CommandContext): Promise<void> {
     await context.openFolder(path);
 }
 
-// Opens the search tab and, when text is selected on one line, searches for it.
+// Opens the search view and, when text is selected on one line, searches for it.
 function showSearch(context: CommandContext): void {
     const view = context.editors.activeEditor?.group.view;
     const selection = view?.state.selection.main;
     const selected = view === undefined || selection === undefined || selection.empty ? "" : view.state.sliceDoc(selection.from, selection.to);
-    context.shell.showFilesTab("search", true);
+    context.shell.showSideView("search", true);
     if (selected.length > 0 && !selected.includes("\n")) {
-        context.files.search.searchFor(selected);
+        context.search.searchFor(selected);
     }
+}
+
+// Runs an editor command on the file in front, then gives the editor the keyboard back.
+function runOnEditor(context: CommandContext, command: (view: EditorView) => boolean): void {
+    const view = context.editors.activeEditor?.group.view;
+    if (view === undefined) {
+        return;
+    }
+    command(view);
+    view.focus();
 }
 
 function changeFontSize(context: CommandContext, delta: number): void {

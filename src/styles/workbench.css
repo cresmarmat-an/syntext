@@ -25,9 +25,9 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
     align-items: center;
     height: var(--titlebar-height);
-    padding: 0 6px 0 10px;
+    padding: 0 6px;
     border-bottom: 1px solid var(--border-soft);
-    background: linear-gradient(180deg, var(--bg-1), var(--bg-0));
+    background: var(--bg-0);
     user-select: none;
     -webkit-user-select: none;
 }
@@ -43,11 +43,62 @@
     justify-content: flex-end;
 }
 
-/* An open panel's toggle turns accent colored on a tinted background, so "on" reads at a glance. */
+.titlebar .icon-button {
+    width: 30px;
+    height: 28px;
+    color: var(--text-2);
+}
+
+.titlebar .icon-button:hover,
+.titlebar .icon-button.active {
+    color: var(--text-0);
+}
+
+/* A shown side bar or panel keeps its toggle bright, so "on" reads at a glance. */
 .titlebar .icon-button.toggle.active {
-    background: var(--accent-soft);
-    color: var(--accent);
-    box-shadow: var(--shadow-control);
+    background: transparent;
+    color: var(--text-0);
+}
+
+.titlebar .icon-button.toggle:not(.active) {
+    color: var(--text-3);
+}
+
+/* The middle of the bar: the folder's name in a search field that opens Go to File. */
+.command-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: min(460px, 38vw);
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    background: var(--bg-1);
+    color: var(--text-1);
+    font-size: var(--font-size-small);
+    cursor: pointer;
+    transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.command-center:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-2);
+    color: var(--text-0);
+}
+
+.command-center-icon {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    color: var(--text-2);
+}
+
+.command-center-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .titlebar-divider {
@@ -103,12 +154,12 @@
     gap: 2px;
 }
 
-.window-button {
+.titlebar .window-button {
     width: 32px;
     height: 28px;
 }
 
-.window-button.close:hover {
+.titlebar .window-button.close:hover {
     background: var(--danger);
     color: #ffffff;
 }
@@ -167,6 +218,22 @@
     cursor: default;
 }
 
+/* The bell counts warnings and errors that came in since Output was last opened. */
+.status-button.has-unseen {
+    color: var(--warning);
+}
+
+.status-count {
+    min-width: 14px;
+    padding: 0 4px;
+    border-radius: 7px;
+    background: var(--warning);
+    color: var(--bg-0);
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+}
+
 .save-state {
     color: var(--success);
 }
@@ -201,21 +268,17 @@
     box-shadow: var(--shadow-overlay);
 }
 
+/* The bare mark, with no tile behind it, as in the official logo. */
 .welcome-logo {
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: linear-gradient(180deg, var(--bg-3), var(--bg-2));
-    box-shadow: var(--shadow-control);
+    width: 40px;
+    height: 40px;
 }
 
 .welcome-logo .logo-mark {
-    width: 24px;
-    height: 24px;
+    width: 40px;
+    height: 40px;
 }
 
 .welcome-title {

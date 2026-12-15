@@ -1,5 +1,5 @@
 /*
-    Phone layout: one editor card, a compact status line, a key row that appears while typing,
+    Phone layout: one flat editor, a compact status line, a key row that appears while typing,
     and a bottom navigation that opens Files, Search, Outline and Extensions as a sheet.
     Insets keep controls clear of notches and the gesture bar.
 */
@@ -14,12 +14,6 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 6px;
     padding: 0 6px;
-}
-
-/* Phones keep only the Settings button on the right; panels open from the bottom navigation. */
-.workbench.mobile .titlebar-section.right > :not(.settings-button),
-.workbench.mobile .titlebar .history-button {
-    display: none;
 }
 
 .workbench.mobile .titlebar-center {
@@ -42,13 +36,28 @@
     min-height: 0;
 }
 
+/* Without a folder the welcome page takes the editor's place; the bottom navigation stays. */
+.mobile-shell > .welcome {
+    flex: 1;
+    min-height: 0;
+}
+
+.mobile-shell.showing-welcome > .mobile-editor,
+.mobile-shell.showing-welcome > .key-accessory {
+    display: none;
+}
 
 .mobile-editor {
     display: flex;
     flex: 1;
     min-height: 0;
-    margin: 6px 6px 0;
     overflow: hidden;
+    border-top: 1px solid var(--border-soft);
+}
+
+/* The title bar already shows the open file's folder path, so the editor gives that row to text. */
+.workbench.mobile .editor-breadcrumbs {
+    display: none;
 }
 
 .statusbar.compact {
@@ -181,11 +190,17 @@
     display: flex;
     flex: none;
     align-items: center;
-    justify-content: space-between;
+    gap: 4px;
     padding: 2px 8px 2px 16px;
 }
 
+.sheet-header .view-actions .icon-button {
+    width: 36px;
+    height: 36px;
+}
+
 .sheet-title {
+    flex: 1;
     color: var(--text-0);
     font-size: 14px;
     font-weight: 600;

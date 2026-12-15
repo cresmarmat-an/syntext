@@ -37,6 +37,8 @@ type ToggleKey = "matchCase" | "wholeWord" | "isRegex";
     current, possibly unsaved, text; the rest are searched on disk by the backend.
 */
 export class SearchView {
+    readonly title = "Search";
+    readonly actions: readonly HTMLElement[] = [];
     readonly element: HTMLElement;
     private readonly queryInput: HTMLInputElement;
     private readonly replaceInput: HTMLInputElement;

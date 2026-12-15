@@ -9,8 +9,9 @@ interface AppState {
     recentFolders: string[];
     // The files that were open in each recent folder, reopened when the folder is opened again.
     openFiles: OpenFilesByFolder;
-    // Serialized dock layout from the desktop shell; null means the default layout.
-    dockLayout: unknown;
+    // Which desktop views are open and their sizes; checked by parseLayoutState when read.
+    workbenchLayout: unknown;
+    // Serialized editor groups from the desktop editor area; null means one group.
     disabledExtensions: string[];
     // Shortcuts the user changed, by command id; an empty string removes the shortcut.
     keybindings: Record<string, string>;
@@ -26,7 +27,7 @@ const MAX_KEYBINDING_LENGTH = 64;
 const STORAGE_KEY = "syntext.settings.v1";
 
 function defaultSettings(): SettingsData {
-    return { ...defaultUserSettings(), recentFolders: [], openFiles: {}, dockLayout: null, disabledExtensions: [], keybindings: {}, lastUpdateCheck: 0 };
+    return { ...defaultUserSettings(), recentFolders: [], openFiles: {}, workbenchLayout: null, disabledExtensions: [], keybindings: {}, lastUpdateCheck: 0 };
 }
 
 // User preferences, kept in the webview's local storage.
@@ -98,7 +99,7 @@ function readSettings(storage: Storage): SettingsData {
         ...parseUserSettings(stored),
         recentFolders: stringList(stored["recentFolders"]).slice(0, MAX_RECENT_FOLDERS),
         openFiles: parseOpenFiles(stored["openFiles"]),
-        dockLayout: stored["dockLayout"] ?? null,
+        workbenchLayout: stored["workbenchLayout"] ?? null,
         disabledExtensions: stringList(stored["disabledExtensions"]),
         keybindings: parseKeybindingOverrides(stored["keybindings"]),
         lastUpdateCheck: parseTimestamp(stored["lastUpdateCheck"]),

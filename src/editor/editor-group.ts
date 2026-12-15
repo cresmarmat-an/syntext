@@ -1,7 +1,7 @@
 import { EditorSelection, EditorState, Transaction, type ChangeSet, type Extension, type StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { Emitter } from "../core/emitter";
-import { basename, dirname } from "../core/paths";
+import { basename, dirname, pathSegments, relativePath } from "../core/paths";
 import { wheelDeltaPixels } from "../core/wheel";
 import { icon } from "../ui/icons";
 import { h } from "../ui/dom";
@@ -22,6 +22,8 @@ export interface EditorGroupHost {
     reportError(message: string, error: unknown): void;
     // Clickable first steps for a group with no open file; null shows a plain hint instead.
     createStartActions(): { element: HTMLElement; dispose(): void } | null;
+    // The open folder, so the path above the editor starts there.
+    workspaceRoot(): string | null;
 }
 
 export interface OpenOptions {
@@ -75,6 +77,9 @@ export class EditorGroup {
     readonly id = `editor-${nextGroupId++}`;
     readonly element: HTMLElement;
     readonly view: EditorView;
+    // Buttons at the end of the tab strip; the layout puts split, maximize and close here.
+    readonly toolbar = h("div", { className: "editor-group-actions" });
+    private readonly breadcrumbs = h("div", { className: "editor-breadcrumbs", attrs: { "aria-label": "File path" } });
     private readonly tabStrip: HTMLElement;
     private readonly emptyState: HTMLElement;
     private readonly startActions: { element: HTMLElement; dispose(): void } | null;
@@ -115,10 +120,11 @@ export class EditorGroup {
             "div",
             { className: "editor-empty" },
             logoMark("logo-mark editor-empty-mark"),
-            this.startActions?.element ?? h("div", { className: "editor-empty-text", text: "Open a file from the Files panel or Quick Open" }),
+            this.startActions?.element ?? h("div", { className: "editor-empty-text", text: "Open a file from the Explorer or Go to File" }),
         );
         const viewHost = h("div", { className: "editor-host" });
-        this.element = h("section", { className: "editor-group" }, this.tabStrip, viewHost, this.emptyState);
+        const header = h("div", { className: "editor-group-header" }, this.tabStrip, this.toolbar);
+        this.element = h("section", { className: "editor-group" }, header, this.breadcrumbs, viewHost, this.emptyState);
         this.view = new EditorView({
             parent: viewHost,
             state: EditorState.create({ doc: "" }),
@@ -433,6 +439,28 @@ export class EditorGroup {
         }
         this.tabStrip.replaceChildren(...this.tabs.map((tab) => tab.element));
         this.active?.element.scrollIntoView({ block: "nearest", inline: "nearest" });
+        this.renderBreadcrumbs();
+    }
+
+    // The active file's path inside the open folder, one segment per folder.
+    private renderBreadcrumbs(): void {
+        const path = this.active?.session.path ?? null;
+        if (path === null) {
+            this.breadcrumbs.replaceChildren();
+            return;
+        }
+        const root = this.host.workspaceRoot();
+        const segments = pathSegments(root === null ? path : relativePath(root, path));
+        const parts: Node[] = [];
+        segments.forEach((segment, index) => {
+            if (index > 0) {
+                parts.push(icon("chevronRight", "icon breadcrumb-separator"));
+            }
+            const isLast = index === segments.length - 1;
+            parts.push(h("span", { className: `breadcrumb-segment${isLast ? " current" : ""}`, text: segment }));
+        });
+        this.breadcrumbs.replaceChildren(...parts);
+        this.breadcrumbs.title = path;
     }
 
     private renderTab(tab: EditorTab, showFolder: boolean): void {

@@ -28,6 +28,8 @@ const CONTRIBUTION_LABELS: ReadonlyArray<readonly [keyof ExtensionContributions,
     .zip file or a folder on this device; Syntext never downloads anything.
 */
 export class ExtensionsPanel {
+    readonly title = "Extensions";
+    readonly actions: readonly HTMLElement[] = [];
     readonly element: HTMLElement;
     private readonly list = h("div", { className: "extensions-list" });
     private readonly fileInput = h("input", { attrs: { type: "file", accept: ".zip,application/zip", hidden: "" } });
@@ -53,6 +55,11 @@ export class ExtensionsPanel {
         this.fileInput.addEventListener("change", () => void this.installSelectedZip());
         this.disposables.add(deps.extensions.onDidChange.on(() => this.render()));
         this.render();
+    }
+
+    // The first install button takes the keyboard, since the list itself is not focusable.
+    focus(): void {
+        this.element.querySelector<HTMLButtonElement>(".extensions-actions button")?.focus();
     }
 
     dispose(): void {

@@ -57,6 +57,13 @@ const ICON_PATHS = {
     symbolType: '<path d="M6 6.5h12M12 6.5v11"/>',
     symbolModule: '<path d="M8 5.5c-2 0-2.5 1-2.5 2.5v2c0 1-1 2-2 2 1 0 2 1 2 2v2c0 1.5.5 2.5 2.5 2.5M16 5.5c2 0 2.5 1 2.5 2.5v2c0 1 1 2 2 2-1 0-2 1-2 2v2c0 1.5-.5 2.5-2.5 2.5"/>',
     symbolHeading: '<path d="M6.5 5.5v13M17.5 5.5v13M6.5 12h11"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
+    warning: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17v.2"/>',
+    error: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>',
+    bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    sideBarLeft: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
+    sideBarRight: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15"/>',
+    output: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 9h9M7.5 12.5h6M7.5 16h8"/>',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

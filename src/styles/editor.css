@@ -12,16 +12,20 @@
     background: var(--editor-bg);
 }
 
-.editor-tabs {
+.editor-group-header {
     display: flex;
     flex: none;
-    gap: 2px;
-    height: 34px;
-    padding: 4px 6px 0;
+    height: var(--editor-tabs-height);
+    background: var(--bg-1);
+    box-shadow: 0 -1px 0 var(--border-soft) inset;
+}
+
+.editor-tabs {
+    display: flex;
+    flex: 1;
+    min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
-    background: var(--bg-1);
-    border-bottom: 1px solid var(--border-soft);
     scrollbar-width: none;
 }
 
@@ -30,7 +34,41 @@
 }
 
 .editor-group.is-empty .editor-tabs {
+    visibility: hidden;
+}
+
+/* A lone empty group shows only its start actions; split groups keep their buttons. */
+.single-group .editor-group.is-empty .editor-group-header,
+.editor-group.is-empty .editor-breadcrumbs {
     display: none;
+}
+
+.editor-group-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    padding: 0 6px;
+}
+
+.editor-group-actions .icon-button {
+    width: 26px;
+    height: 26px;
+    color: var(--text-2);
+}
+
+.editor-group-actions .icon-button:hover {
+    color: var(--text-0);
+}
+
+/* Only the group being worked in shows its buttons at full strength. */
+.editor-group:not(.focused) .editor-group-actions {
+    opacity: 0.5;
+}
+
+.editor-group:not(.focused) .editor-group-actions:hover,
+.editor-group:not(.focused) .editor-group-actions:focus-within {
+    opacity: 1;
 }
 
 .editor-tab {
@@ -40,10 +78,8 @@
     align-items: center;
     gap: 6px;
     max-width: 240px;
-    padding: 0 4px 0 10px;
-    border: 1px solid transparent;
-    border-bottom: 0;
-    border-radius: var(--radius-small) var(--radius-small) 0 0;
+    padding: 0 4px 0 12px;
+    border-right: 1px solid var(--border-soft);
     color: var(--text-2);
     cursor: pointer;
     user-select: none;
@@ -54,22 +90,14 @@
     background: var(--hover);
 }
 
+/* The open file's tab joins the editor below it; the accent line marks the group in use. */
 .editor-tab.active {
     color: var(--text-0);
     background: var(--editor-bg);
-    border-color: var(--border-soft);
-    box-shadow: 0 -1px 0 var(--accent) inset;
 }
 
-.editor-tab.active::after {
-    /* Covers the strip's bottom border so the active tab joins the editor below it. */
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 1px;
-    background: var(--editor-bg);
+.editor-group.focused .editor-tab.active {
+    box-shadow: 0 1px 0 var(--accent) inset;
 }
 
 .editor-tab.dragging {
@@ -472,3 +500,40 @@
 .file-glyph[data-language="sql"] { color: #d98fbf; }
 .file-glyph[data-language="toml"],
 .file-glyph[data-language="yaml"] { color: #c98fe0; }
+
+/* The active file's path under the tabs, one segment per folder. */
+.editor-breadcrumbs {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    height: 22px;
+    padding: 0 12px;
+    overflow: hidden;
+    background: var(--editor-bg);
+    color: var(--text-2);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+}
+
+.editor-breadcrumbs:empty,
+.hide-breadcrumbs .editor-breadcrumbs {
+    display: none;
+}
+
+.editor-breadcrumbs .breadcrumb-segment {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.editor-breadcrumbs .breadcrumb-segment.current {
+    flex: none;
+    color: var(--text-1);
+}
+
+.editor-breadcrumbs .breadcrumb-separator {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    color: var(--text-3);
+}

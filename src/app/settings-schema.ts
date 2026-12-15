@@ -13,6 +13,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = ["Editor", "Appearance", 
 
 export type AutoSaveMode = "off" | "afterDelay" | "onFocusChange";
 export type LineEndingChoice = "lf" | "crlf";
+export type SideBarPosition = "left" | "right";
 
 export interface UserSettings {
     editorFontFamily: string;
@@ -22,11 +23,13 @@ export interface UserSettings {
     wordWrap: boolean;
     lineNumbers: boolean;
     highlightActiveLine: boolean;
+    showBreadcrumbs: boolean;
     bracketMatching: boolean;
     autoCloseBrackets: boolean;
     themeId: string;
     iconThemeId: string | null;
     uiZoom: number;
+    sideBarPosition: SideBarPosition;
     autoSave: AutoSaveMode;
     autoSaveDelay: number;
     trimTrailingWhitespace: boolean;
@@ -140,6 +143,7 @@ export const USER_SETTINGS: { readonly [K in UserSettingKey]: SettingDefinition<
     wordWrap: booleanSetting({ group: "Editor", label: "Word wrap", description: "Wrap long lines at the edge of the editor. Alt+Z toggles it.", keywords: ["wrap", "line wrap"] }, false),
     lineNumbers: booleanSetting({ group: "Editor", label: "Line numbers", description: "Show line numbers beside the text.", keywords: ["gutter"] }, true),
     highlightActiveLine: booleanSetting({ group: "Editor", label: "Highlight current line", description: "Shade the line the cursor is on.", keywords: ["cursor line", "active line"] }, true),
+    showBreadcrumbs: booleanSetting({ group: "Editor", label: "Breadcrumbs", description: "Show the open file's folder path above the editor.", keywords: ["path", "navigation bar"], desktopOnly: true }, true),
     bracketMatching: booleanSetting({ group: "Editor", label: "Bracket matching", description: "Highlight the bracket that matches the one at the cursor.", keywords: ["parentheses", "braces"] }, true),
     autoCloseBrackets: booleanSetting({ group: "Editor", label: "Auto-close brackets and quotes", description: "Typing an opening bracket or quote adds the closing one.", keywords: ["pairs", "parentheses", "autoclose"] }, true),
     themeId: definition({ group: "Appearance", label: "Color theme", description: "Colors of the editor and the rest of Syntext. Installed extensions can add more.", keywords: ["dark", "light", "colors"] }, DEFAULT_THEME_ID, { kind: "colorTheme" }, (raw) =>
@@ -154,6 +158,10 @@ export const USER_SETTINGS: { readonly [K in UserSettingKey]: SettingDefinition<
         step: 10,
         unit: "%",
     }),
+    sideBarPosition: choiceSetting({ group: "Appearance", label: "Side bar position", description: "Which side of the window the view icons and the side bar sit on.", keywords: ["explorer", "layout", "activity"], desktopOnly: true }, "left", [
+        { value: "left", label: "Left" },
+        { value: "right", label: "Right" },
+    ]),
     autoSave: choiceSetting({ group: "Files", label: "Auto save", description: "Save changed files without pressing Ctrl+S.", keywords: ["save"] }, "off", [
         { value: "off", label: "Off" },
         { value: "afterDelay", label: "After a short pause in typing" },

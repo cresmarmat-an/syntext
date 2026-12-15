@@ -2,6 +2,7 @@
 @import "./tokens.css";
 @import "./base.css";
 @import "./workbench.css";
+@import "./layout.css";
 @import "./dock.css";
 @import "./editor.css";
 @import "./panels.css";

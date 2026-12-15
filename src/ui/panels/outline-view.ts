@@ -29,6 +29,8 @@ const REFRESH_DELAY_MS = 400;
 
 // Declarations in the active file (functions, classes, types, headings) as found by its grammar.
 export class OutlineView {
+    readonly title = "Outline";
+    readonly actions: readonly HTMLElement[] = [];
     readonly element: HTMLElement;
     private readonly filterInput: HTMLInputElement;
     private readonly list: HTMLElement;

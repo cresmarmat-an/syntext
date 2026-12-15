@@ -1,0 +1,424 @@
+/*
+    The desktop workbench: activity bar, side bar, editor area over the bottom panel. Areas
+    meet edge to edge; a sash between them resizes on drag and resets on double click.
+*/
+.desktop-workbench {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    background: var(--bg-1);
+}
+
+.desktop-workbench.side-bar-right {
+    flex-direction: row-reverse;
+}
+
+/* Activity bar */
+.activity-bar {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    justify-content: space-between;
+    width: var(--activity-bar-width);
+    padding: 4px 0;
+    border-right: 1px solid var(--border-soft);
+    background: var(--bg-0);
+}
+
+.side-bar-right .activity-bar {
+    border-right: 0;
+    border-left: 1px solid var(--border-soft);
+}
+
+.activity-section {
+    display: flex;
+    flex-direction: column;
+}
+
+.activity-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--activity-bar-width);
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    transition: color var(--transition-fast);
+}
+
+.activity-item .icon {
+    width: 22px;
+    height: 22px;
+}
+
+.activity-item:hover,
+.activity-item:focus-visible,
+.activity-item.active {
+    color: var(--text-0);
+}
+
+/* The shown view is marked by a bar on the edge next to the side bar. */
+.activity-item.active::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 0;
+    width: 2px;
+    border-radius: 0 1px 1px 0;
+    background: var(--accent);
+}
+
+.side-bar-right .activity-item.active::before {
+    left: auto;
+    right: 0;
+    border-radius: 1px 0 0 1px;
+}
+
+/* Side bar */
+.side-bar-host {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border-right: 1px solid var(--border-soft);
+    background: var(--bg-1);
+}
+
+.side-bar-right .side-bar-host {
+    border-right: 0;
+    border-left: 1px solid var(--border-soft);
+}
+
+.view-container {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.view-container-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: var(--panel-header-height);
+    padding: 0 8px 0 16px;
+}
+
+.view-container-title,
+.pane-title,
+.panel-view-tab {
+    color: var(--text-1);
+    font-size: var(--font-size-tiny);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.view-container-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.view-container-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.view-container-body > [hidden] {
+    display: none;
+}
+
+.view-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+}
+
+.view-actions:empty {
+    display: none;
+}
+
+.view-actions .icon-button {
+    width: 24px;
+    height: 24px;
+    color: var(--text-2);
+}
+
+.view-actions .icon-button:hover {
+    color: var(--text-0);
+}
+
+/* Explorer sections (the folder and Outline), each collapsible. */
+.pane-stack {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.pane {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.pane.expanded {
+    flex: 1 1 0;
+}
+
+.pane + .pane {
+    border-top: 1px solid var(--border-soft);
+}
+
+.pane-header-row {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 24px;
+    padding-right: 8px;
+}
+
+.pane-header {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    height: 100%;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+}
+
+.pane-header:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+}
+
+.pane-chevron {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: var(--text-2);
+    transition: transform var(--transition-fast);
+}
+
+.pane.expanded .pane-chevron {
+    transform: rotate(90deg);
+}
+
+.pane-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pane-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.pane:not(.expanded) > .pane-body,
+.pane:not(.expanded) .pane-actions {
+    display: none;
+}
+
+/* Section and header buttons wait for the pointer, so the side bar stays quiet while reading. */
+.side-bar .view-container-header .view-actions,
+.pane-actions {
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+}
+
+.side-bar:hover .view-container-header .view-actions,
+.side-bar .view-container-header:focus-within .view-actions,
+.pane-header-row:hover .pane-actions,
+.pane-header-row:focus-within .pane-actions {
+    opacity: 1;
+}
+
+/* Editor area and bottom panel */
+.main-column {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.editor-area {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    background: var(--editor-bg);
+}
+
+.editor-area.showing-welcome > .editor-dock {
+    display: none;
+}
+
+.panel-host {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-height: 0;
+    border-top: 1px solid var(--border);
+    background: var(--bg-1);
+}
+
+.panel-host.maximized {
+    flex: 1;
+    height: auto !important;
+    border-top: 0;
+}
+
+.bottom-panel .view-container-header {
+    padding-left: 8px;
+}
+
+.panel-view-tabs {
+    display: flex;
+    align-self: stretch;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.panel-view-tab {
+    position: relative;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+}
+
+.panel-view-tab:hover {
+    color: var(--text-1);
+}
+
+.panel-view-tab.selected {
+    color: var(--text-0);
+}
+
+.panel-view-tab.selected::after {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    height: 1px;
+    background: var(--accent);
+}
+
+.bottom-panel .panel-frame-actions {
+    margin-left: 4px;
+    padding-left: 4px;
+    border-left: 1px solid var(--border-soft);
+}
+
+/* Sashes: an invisible strip over the border that turns accent colored when used. */
+.sash {
+    position: relative;
+    z-index: 20;
+    flex: none;
+    transition: background var(--transition-fast) 0.15s;
+}
+
+.sash.vertical {
+    width: 4px;
+    margin: 0 -2px;
+    cursor: ew-resize;
+}
+
+.sash.horizontal {
+    height: 4px;
+    margin: -2px 0;
+    cursor: ns-resize;
+}
+
+.sash:hover,
+.sash.active {
+    background: var(--accent);
+}
+
+/* While a sash is dragged the cursor stays the same over everything and nothing gets selected. */
+html.sash-dragging-x,
+html.sash-dragging-x * {
+    cursor: ew-resize !important;
+    user-select: none !important;
+}
+
+html.sash-dragging-y,
+html.sash-dragging-y * {
+    cursor: ns-resize !important;
+    user-select: none !important;
+}
+
+/* Output */
+.output-list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 4px 12px 8px;
+    outline: none;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-small);
+}
+
+.output-entry {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 2px 0;
+}
+
+.output-entry .icon {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    align-self: center;
+    color: var(--text-2);
+}
+
+.output-entry.warning .icon {
+    color: var(--warning);
+}
+
+.output-entry.error .icon {
+    color: var(--danger);
+}
+
+.output-time {
+    flex: none;
+    color: var(--text-3);
+}
+
+.output-message {
+    min-width: 0;
+    color: var(--text-1);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.output-entry.error .output-message {
+    color: var(--text-0);
+}

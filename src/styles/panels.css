@@ -1,4 +1,4 @@
-/* Panel bodies: Files (Explorer, Search, Outline), Terminal and Extensions. */
+/* View bodies: Explorer, Search, Outline, Extensions, Terminal and Output. */
 .panel-body {
     display: flex;
     flex-direction: column;
@@ -7,17 +7,11 @@
     color: var(--text-1);
 }
 
-.panel-views {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-}
-
 
 .explorer-view,
 .search-view,
-.outline-view {
+.outline-view,
+.terminal-panel {
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -33,7 +27,7 @@
     flex: none;
     align-items: center;
     gap: 2px;
-    padding: 8px 8px 6px;
+    padding: 2px 8px 6px;
 }
 
 .panel-filter {
@@ -78,6 +72,19 @@
     text-align: center;
 }
 
+/* With no folder open the Explorer explains itself and offers the button that fixes it. */
+.explorer-view.no-folder .panel-toolbar {
+    display: none;
+}
+
+.explorer-view.no-folder .panel-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 16px;
+    text-align: left;
+}
+
 .panel-note {
     margin: 0;
     padding: 0 12px 10px;
@@ -86,37 +93,20 @@
     line-height: 1.5;
 }
 
-/* Pill tabs inside a card (Explorer / Search / Outline, terminal sessions). */
-.tab-row {
+/* Terminal sessions, shown once there is more than one. */
+.terminal-tabs {
     display: flex;
     flex: none;
     align-items: center;
     gap: 4px;
     min-width: 0;
-    padding: 8px 8px 0;
+    padding: 4px 8px 0;
     overflow-x: auto;
     scrollbar-width: none;
 }
 
-.tab-row::-webkit-scrollbar {
+.terminal-tabs::-webkit-scrollbar {
     display: none;
-}
-
-.tab-row-bar {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 4px;
-    padding-right: 8px;
-}
-
-.tab-row-bar > .tab-row {
-    flex: 1;
-    padding-bottom: 0;
-}
-
-.tab-row-bar > .icon-button {
-    margin-top: 8px;
 }
 
 .tab-pill {
@@ -441,17 +431,13 @@
     position: relative;
     flex: 1;
     min-height: 0;
-    margin: 6px 8px 8px;
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-small);
-    background: var(--bg-0);
     overflow: hidden;
 }
 
 .terminal-surface {
     position: absolute;
     inset: 0;
-    padding: 6px 4px 4px 10px;
+    padding: 4px 4px 4px 14px;
 }
 
 

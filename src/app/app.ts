@@ -21,7 +21,10 @@ import { h } from "../ui/dom";
 import { FileIconProvider } from "../ui/file-icons";
 import { showChoice } from "../ui/modal";
 import { ExtensionsPanel } from "../ui/panels/extensions-panel";
-import { FilesPanel } from "../ui/panels/files-panel";
+import { ExplorerView } from "../ui/panels/explorer-view";
+import { OutlineView } from "../ui/panels/outline-view";
+import { OutputView } from "../ui/panels/output-view";
+import { SearchView } from "../ui/panels/search-view";
 import { TerminalPanel } from "../ui/panels/terminal-panel";
 import { QuickInput } from "../ui/quick-input";
 import { SettingsView } from "../ui/settings/settings-view";
@@ -39,13 +42,25 @@ import { CommandRegistry } from "./command-registry";
 import { installEditorZoom } from "./editor-zoom";
 import { openFileWithFolder, registerBuiltinCommands, registerExtensionCommands, type CommandContext } from "./commands";
 import { OpenFilesTracker } from "./open-files-tracker";
+import { OutputLog } from "./output-log";
 import { QuickOpen } from "./quick-open";
 import { Settings } from "./settings";
 import { ThemeService } from "./theme-service";
 import { UpdateService } from "./update-service";
 
 // Shortcuts that still reach Syntext while a terminal has focus; every other key goes to the shell.
-const TERMINAL_PASSTHROUGH_COMMANDS = new Set(["workbench.commandPalette", "workbench.commandPaletteAlternate", "view.toggleTerminal", "view.toggleExtensions", "view.showSearch"]);
+const TERMINAL_PASSTHROUGH_COMMANDS = new Set([
+    "workbench.commandPalette",
+    "workbench.commandPaletteAlternate",
+    "workbench.quickOpen",
+    "view.toggleTerminal",
+    "view.togglePanel",
+    "view.toggleFiles",
+    "view.toggleExtensions",
+    "view.showSearch",
+    "view.showExplorer",
+    "view.showOutput",
+]);
 
 interface Services {
     platform: PlatformInfo;
@@ -59,6 +74,7 @@ interface Services {
     workspace: WorkspaceService;
     symbols: SymbolService;
     commands: CommandRegistry;
+    output: OutputLog;
     notify(message: string, kind?: ToastKind): void;
     // A notification with buttons that stays until it is answered or closed.
     notifyWithActions(message: string, actions: readonly ToastAction[]): void;
@@ -72,11 +88,19 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const backend = platform.native ? createTauriBackend(platform) : createMemoryBackend();
     const settings = new Settings(window.localStorage);
     const toasts = new Toasts(document.body);
-    const notify = (message: string, kind: ToastKind = "info"): void => toasts.show(message, kind);
-    const notifyWithActions = (message: string, actions: readonly ToastAction[]): void => toasts.showActions(message, actions);
+    // Every notification is also kept in the Output panel, so a toast that faded can be read again.
+    const output = new OutputLog();
+    const notify = (message: string, kind: ToastKind = "info"): void => {
+        output.append(message, kind);
+        toasts.show(message, kind);
+    };
+    const notifyWithActions = (message: string, actions: readonly ToastAction[]): void => {
+        output.append(message, "info");
+        toasts.showActions(message, actions);
+    };
     const reportError = (message: string, error: unknown): void => {
         console.error(message, error);
-        toasts.show(`${message} ${errorMessage(error)}`, "error");
+        notify(`${message} ${errorMessage(error)}`, "error");
     };
 
     const extensions = new ExtensionService(backend.extensions, settings.get("disabledExtensions"), (ids) => settings.set("disabledExtensions", ids));
@@ -117,7 +141,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
         }
     });
 
-    const workbench = buildWorkbench(root, { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, notifyWithActions, reportError }, isMac);
+    const workbench = buildWorkbench(root, { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, output, notify, notifyWithActions, reportError }, isMac);
 
     try {
         await extensions.loadInstalled();
@@ -147,7 +171,7 @@ interface Workbench {
 }
 
 function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): Workbench {
-    const { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, notify, notifyWithActions, reportError } = services;
+    const { platform, backend, settings, extensions, engine, icons, themes, documents, workspace, symbols, commands, output, notify, notifyWithActions, reportError } = services;
     const definitions = { documents, symbols, extensions, workspace: backend.workspace };
 
     const editorHost: EditorGroupHost = {
@@ -157,6 +181,7 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         fileIcon: (path, languageId) => icons.fileIcon(path, languageId),
         confirmClose: (session) => confirmClose(session),
         reportError,
+        workspaceRoot: () => workspace.root,
         // Phones have no keyboard shortcuts to teach, so their empty editor keeps the plain hint.
         createStartActions: () => (platform.mobile ? null : new StartActions(commands)),
     };
@@ -174,7 +199,18 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         }
     });
 
-    const files = new FilesPanel({ workspace, files: backend.workspace, documents, editors, extensions, icons, symbols, reportError, notify }, !platform.mobile);
+    const explorer = new ExplorerView({
+        workspace,
+        editors,
+        extensions,
+        icons,
+        reportError,
+        notify,
+        requestOpenFolder: () => commands.execute("file.openFolder"),
+    });
+    const search = new SearchView({ workspace, files: backend.workspace, documents, editors, extensions, icons, reportError, notify });
+    const outline = new OutlineView({ editors, documents, symbols, reportError });
+    const outputView = new OutputView(output);
     const terminal =
         backend.terminal.available && !platform.mobile
             ? new TerminalPanel({
@@ -204,12 +240,21 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         }
     });
     const main = h("main", { className: "workbench-main" });
+    const applyBreadcrumbs = (): void => {
+        workbench.classList.toggle("hide-breadcrumbs", !settings.get("showBreadcrumbs"));
+    };
+    applyBreadcrumbs();
+    settings.onDidChange.on((key) => {
+        if (key === "showBreadcrumbs") {
+            applyBreadcrumbs();
+        }
+    });
     const quickInput = new QuickInput(workbench, (error) => reportError("The list could not be shown.", error));
-    const statusbar = new Statusbar({ editors, workspace, extensions, commands, settings, compact: platform.mobile });
+    const statusbar = new Statusbar({ editors, workspace, extensions, commands, settings, output, compact: platform.mobile });
 
     const shell: Shell = platform.mobile
-        ? new MobileShell({ editors, files, extensions: extensionsPanel, statusbar: statusbar.element })
-        : new DesktopShell({ editors, settings, files, terminal, extensions: extensionsPanel, reportError });
+        ? new MobileShell({ editors, explorer, search, outline, extensions: extensionsPanel, output: outputView, statusbar: statusbar.element })
+        : new DesktopShell({ editors, settings, workspace, commands, explorer, search, outline, extensions: extensionsPanel, terminal, output: outputView, reportError });
 
     const openFiles = new OpenFilesTracker({ settings, workspace, documents, editors });
     // Switching folders closes the current files (asking about unsaved ones) and reopens the new folder's.
@@ -256,9 +301,9 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         canZoomWindow: backend.window.available,
         colorThemes: () => extensions.themes().map(({ contribution }) => ({ value: contribution.id, label: contribution.label })),
         iconThemes: () => extensions.iconThemes().map(({ contribution }) => ({ value: contribution.id, label: contribution.label })),
-        showExtensionsPanel: () => shell.showPanel("extensions", true),
+        showExtensionsPanel: () => shell.showSideView("extensions", true),
     });
-    const context: CommandContext = { commands, settings, settingsView, workspace, documents, editors, extensions, quickOpen, shell, files, definitions, openFolder, notify };
+    const context: CommandContext = { commands, settings, settingsView, workspace, documents, editors, extensions, quickOpen, shell, search, definitions, openFolder, notify };
     registerBuiltinCommands(context);
     const updates = new UpdateService({ system: backend.system, settings, notify, confirmRestart: () => confirmQuit(documents, reportError), offerInBackground: notifyWithActions });
     commands.register({ id: "help.checkForUpdates", title: "Check for Updates", category: "Help", run: () => updates.checkNow() });
@@ -271,9 +316,18 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         extensionCommands = registerExtensionCommands(commands, extensions, host, notify);
     });
 
-    const titlebar = new Titlebar({ commands, workspace, editors, window: backend.window, shell, showHint: platform.mobile ? (text) => notify(text) : null });
+    const titlebar = new Titlebar({
+        commands,
+        workspace,
+        editors,
+        settings,
+        window: backend.window,
+        shell,
+        mobile: platform.mobile,
+        showHint: platform.mobile ? (text) => notify(text) : null,
+    });
     const welcome = new WelcomeView({ settings, commands, openFolder, mobile: platform.mobile });
-    main.append(welcome.element, shell.element);
+    main.append(shell.element);
     workbench.append(titlebar.element, main);
     if (!platform.mobile) {
         workbench.append(statusbar.element);
@@ -283,10 +337,10 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
     }
     root.replaceChildren(workbench);
 
+    // The welcome page takes the editor area's place, so the side bar and panel stay reachable.
     const showWorkspace = (): void => {
         const hasFolder = workspace.root !== null;
-        welcome.element.hidden = hasFolder;
-        shell.element.hidden = !hasFolder;
+        shell.setWelcome(welcome.element, !hasFolder);
         workbench.classList.toggle("has-folder", hasFolder);
     };
     workspace.onDidChangeRoot.on(showWorkspace);

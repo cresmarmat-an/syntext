@@ -21,6 +21,8 @@ export interface ExplorerDependencies {
     icons: FileIconProvider;
     reportError(message: string, error: unknown): void;
     notify(message: string): void;
+    // Runs Open Folder from the empty explorer.
+    requestOpenFolder(): void;
 }
 
 interface TreeNode {
@@ -59,11 +61,14 @@ const WATCH_DEBOUNCE_MS = 150;
     paste. Typing in the filter box switches to a flat, fuzzy-matched list of every file.
 */
 export class ExplorerView {
+    readonly title = "Explorer";
     readonly element: HTMLElement;
+    // New File, New Folder, Refresh and Collapse All, shown in the section header.
+    readonly actions: readonly HTMLElement[];
     private readonly filterInput: HTMLInputElement;
     private readonly tree: HTMLElement;
     private readonly disposables = new DisposableStore();
-    private readonly actions: ExplorerActions;
+    private readonly fileActions: ExplorerActions;
     private readonly selection = new TreeSelection();
     private roots: TreeNode[] = [];
     private rows: VisibleRow[] = [];
@@ -82,18 +87,16 @@ export class ExplorerView {
     private suppressClick = false;
 
     constructor(private readonly deps: ExplorerDependencies) {
-        this.actions = new ExplorerActions(deps);
+        this.fileActions = new ExplorerActions(deps);
         this.filterInput = h("input", { className: "panel-filter-input", attrs: { type: "text", placeholder: "Filter files", spellcheck: "false", "aria-label": "Filter files" } });
         this.tree = h("div", { className: "tree", attrs: { role: "tree", tabindex: "0", "aria-label": "Files", "aria-multiselectable": "true" } });
-        const toolbar = h(
-            "div",
-            { className: "panel-toolbar" },
-            h("div", { className: "panel-filter" }, icon("search", "icon muted"), this.filterInput),
+        this.actions = [
             iconButton({ icon: icon("filePlus"), label: "New File", onClick: () => this.beginCreate("file") }),
             iconButton({ icon: icon("folderPlus"), label: "New Folder", onClick: () => this.beginCreate("directory") }),
             iconButton({ icon: icon("refresh"), label: "Refresh", onClick: () => void this.refresh() }),
             iconButton({ icon: icon("collapse"), label: "Collapse All", onClick: () => this.collapseAll() }),
-        );
+        ];
+        const toolbar = h("div", { className: "panel-toolbar" }, h("div", { className: "panel-filter" }, icon("search", "icon muted"), this.filterInput));
         this.element = h("div", { className: "explorer-view" }, toolbar, this.tree);
 
         this.filterInput.addEventListener("input", () => this.scheduleFilter());
@@ -146,7 +149,7 @@ export class ExplorerView {
         const root = this.deps.workspace.root;
         this.roots = [];
         this.selection.clear();
-        this.actions.clearClipboard();
+        this.fileActions.clearClipboard();
         this.editing = null;
         if (root !== null) {
             this.roots = await this.loadChildren(root, 0);
@@ -311,7 +314,7 @@ export class ExplorerView {
             }
         };
         visit(this.roots);
-        this.showRows(rows, root === null ? "No folder open" : "This folder is empty");
+        this.showRows(rows, root === null ? "You have not opened a folder yet." : "This folder is empty");
     }
 
     private async renderMatches(query: string): Promise<void> {
@@ -339,12 +342,23 @@ export class ExplorerView {
         const followed = this.focusedPath === null ? -1 : rows.findIndex((row) => this.rowPath(row) === this.focusedPath);
         this.focusedIndex = followed >= 0 ? followed : Math.min(this.focusedIndex, Math.max(0, rows.length - 1));
         this.focusedPath = this.rowPath(rows[this.focusedIndex]);
+        this.element.classList.toggle("no-folder", this.deps.workspace.root === null);
         if (rows.length === 0) {
-            this.tree.replaceChildren(h("div", { className: "panel-empty", text: emptyText }));
+            this.tree.replaceChildren(this.emptyState(emptyText));
             return;
         }
         this.tree.replaceChildren(...rows.map((row, index) => this.renderRow(row, index)));
         this.tree.querySelector<HTMLInputElement>(".tree-rename-input")?.focus();
+    }
+
+    private emptyState(text: string): HTMLElement {
+        const empty = h("div", { className: "panel-empty", text });
+        if (this.deps.workspace.root === null) {
+            const open = h("button", { className: "primary-button", text: "Open Folder", attrs: { type: "button" } });
+            open.addEventListener("click", () => this.deps.requestOpenFolder());
+            empty.append(open);
+        }
+        return empty;
     }
 
     private renderRow(row: VisibleRow, index: number): HTMLElement {
@@ -357,7 +371,7 @@ export class ExplorerView {
         element.dataset.index = String(index);
         element.classList.toggle("focused", index === this.focusedIndex);
         element.classList.toggle("selected", this.selection.has(path));
-        element.classList.toggle("cut", this.actions.isCut(path));
+        element.classList.toggle("cut", this.fileActions.isCut(path));
         element.classList.toggle("drop-target", row.kind === "node" && path === this.dropFolder);
         element.setAttribute("aria-selected", String(this.selection.has(path)));
         if (this.editing?.kind === "rename" && this.editing.path === path) {
@@ -620,7 +634,7 @@ export class ExplorerView {
 
     private async commitRename(path: string, name: string): Promise<void> {
         this.editing = null;
-        const renamed = await this.actions.rename(path, name);
+        const renamed = await this.fileActions.rename(path, name);
         if (renamed !== null) {
             this.selection.selectOnly(renamed);
         }
@@ -635,7 +649,7 @@ export class ExplorerView {
     }
 
     private async deleteSelection(permanent: boolean): Promise<void> {
-        const deleted = await this.actions.delete(this.targets(), permanent);
+        const deleted = await this.fileActions.delete(this.targets(), permanent);
         this.selection.retain((path) => !deleted.some((gone) => isSameOrInside(gone, path)));
         this.render();
         this.tree.focus();
@@ -646,7 +660,7 @@ export class ExplorerView {
         if (folder === null) {
             return;
         }
-        await this.selectAfter(this.actions.paste(folder));
+        await this.selectAfter(this.fileActions.paste(folder));
     }
 
     private async selectAfter(operation: Promise<string[]>): Promise<void> {
@@ -658,7 +672,7 @@ export class ExplorerView {
     }
 
     private setClipboard(mode: TransferMode): void {
-        this.actions.setClipboard(mode, this.targets());
+        this.fileActions.setClipboard(mode, this.targets());
         this.render();
     }
 
@@ -678,18 +692,18 @@ export class ExplorerView {
                 { label: "Copy", shortcut: "Ctrl+C", run: () => this.setClipboard("copy") },
             );
         }
-        items.push({ label: "Paste", shortcut: "Ctrl+V", disabled: !this.actions.hasClipboard, run: () => void this.paste() });
+        items.push({ label: "Paste", shortcut: "Ctrl+V", disabled: !this.fileActions.hasClipboard, run: () => void this.paste() });
         if (paths.length === 0) {
             items.push("separator", { label: "Refresh", icon: "refresh", run: () => void this.refresh() }, { label: "Collapse All", icon: "collapse", run: () => this.collapseAll() });
             return items;
         }
         items.push(
             "separator",
-            { label: "Copy Path", shortcut: "Shift+Alt+C", run: () => void this.actions.copyPaths(paths, false) },
-            { label: "Copy Relative Path", run: () => void this.actions.copyPaths(paths, true) },
+            { label: "Copy Path", shortcut: "Shift+Alt+C", run: () => void this.fileActions.copyPaths(paths, false) },
+            { label: "Copy Relative Path", run: () => void this.fileActions.copyPaths(paths, true) },
         );
         if (single !== null && this.deps.workspace.canReveal) {
-            items.push({ label: "Show in File Manager", icon: "folderOpen", run: () => void this.actions.reveal(single) });
+            items.push({ label: "Show in File Manager", icon: "folderOpen", run: () => void this.fileActions.reveal(single) });
         }
         items.push(
             "separator",
@@ -844,7 +858,7 @@ export class ExplorerView {
         event.preventDefault();
         event.stopPropagation();
         endAppDrag();
-        await this.selectAfter(this.actions.transfer(drag.paths, folder, this.dropMode(event)));
+        await this.selectAfter(this.fileActions.transfer(drag.paths, folder, this.dropMode(event)));
     }
 
     private setDropFolder(folder: string | null): void {
@@ -895,7 +909,7 @@ export class ExplorerView {
             return this.runModifiedKey(key);
         }
         if (event.shiftKey && event.altKey && key === "c") {
-            void this.actions.copyPaths(this.targets(), mod);
+            void this.fileActions.copyPaths(this.targets(), mod);
             return true;
         }
         if (mod || event.altKey) {
@@ -953,7 +967,7 @@ export class ExplorerView {
                 void this.deleteSelection(shift);
                 return true;
             case "Escape":
-                this.actions.clearClipboard();
+                this.fileActions.clearClipboard();
                 this.selection.clear();
                 this.render();
                 return true;

@@ -1,73 +1,43 @@
 /*
-    Docking layout. dockview draws the grid, sashes and drop targets; these rules restyle it so
-    every group is a lifted card with a compact header, sitting on the window background with
-    a small gap between cards. The two-class selector outranks dockview's own theme rules,
-    whatever order the stylesheets load in.
+    Editor splits. dockview only arranges editor groups here: its own tab headers are hidden,
+    each group draws its file tabs, and the groups sit edge to edge with a hairline between
+    them. The two-class selector outranks dockview's own theme rules, whatever order the
+    stylesheets load in.
 */
-.dock-host {
-    flex: 1;
-    min-height: 0;
+.editor-dock {
     position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
 }
 
 .dockview-theme-abyss-spaced.syntext-dock {
-    --dv-group-view-background-color: var(--bg-1);
+    --dv-group-view-background-color: var(--editor-bg);
     --dv-tabs-and-actions-container-background-color: transparent;
-    --dv-tabs-and-actions-container-height: var(--panel-header-height);
-    --dv-tabs-and-actions-container-font-size: var(--font-size-ui);
-    --dv-activegroup-visiblepanel-tab-background-color: transparent;
-    --dv-activegroup-visiblepanel-tab-color: var(--text-0);
-    --dv-activegroup-hiddenpanel-tab-background-color: transparent;
-    --dv-activegroup-hiddenpanel-tab-color: var(--text-2);
-    --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
-    --dv-inactivegroup-visiblepanel-tab-color: var(--text-1);
-    --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
-    --dv-inactivegroup-hiddenpanel-tab-color: var(--text-2);
-    --dv-tab-divider-color: transparent;
-    --dv-tab-font-size: var(--font-size-ui);
-    --dv-tab-margin: 0;
-    --dv-tab-border-radius: var(--radius-small);
-    --dv-border-radius: var(--radius);
+    --dv-border-radius: 0px;
     --dv-spacing-padding: 0px;
     --dv-sash-color: transparent;
     --dv-active-sash-color: var(--accent);
     --dv-active-sash-transition-delay: 0.25s;
-    --dv-separator-border: transparent;
+    --dv-separator-border: var(--border-soft);
     --dv-drag-over-background-color: var(--accent-soft);
     --dv-drag-over-border-color: var(--accent);
     --dv-drag-over-border: 1px solid var(--accent);
     --dv-edge-dock-indicator-color: var(--accent);
-    --dv-icon-hover-background-color: var(--hover);
-    --dv-floating-box-shadow: var(--shadow-overlay);
-    --dv-floating-border: 1px solid var(--border);
-    --dv-floating-group-border: none;
-    --dv-tabs-container-scrollbar-color: var(--bg-4);
-    --dv-paneview-active-outline-color: var(--accent);
+    --dv-paneview-active-outline-color: transparent;
 
     height: 100%;
-    padding: var(--gap);
-    background: transparent;
+    padding: 0;
+    background: var(--editor-bg);
     color: var(--text-1);
     font-family: var(--font-ui);
 }
 
-/* Each group is a card: hairline border, a faint top sheen and a soft drop shadow. */
 .syntext-dock .dv-groupview {
-    background: var(--panel-sheen), var(--bg-1);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-panel);
-    box-sizing: border-box;
-}
-
-.syntext-dock .dv-groupview.dv-active-group {
-    border-color: var(--border-strong);
-}
-
-.syntext-dock .dv-groupview > .dv-tabs-and-actions-container {
-    border-bottom: 1px solid var(--border-soft);
-    padding: 0 4px 0 6px;
-    align-items: center;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--editor-bg);
 }
 
 .syntext-dock .dv-groupview > .dv-content-container {
@@ -76,68 +46,7 @@
     flex-direction: column;
 }
 
-.syntext-dock .dv-tab {
-    display: flex;
-    align-items: center;
-    height: calc(var(--panel-header-height) - 10px);
-    padding: 0 6px;
-}
-
-.syntext-dock .dv-tab:hover {
-    background-color: var(--hover);
-}
-
-.syntext-dock .dv-tab:focus-visible::after,
-.syntext-dock .dv-tab:has(:focus-visible)::after {
-    outline: 1px solid var(--accent) !important;
-}
-
-.dock-tab {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    font-weight: 500;
-}
-
-.dock-tab-grip {
-    color: var(--text-3);
-    cursor: grab;
-}
-
-.dock-tab-icon {
-    color: var(--text-2);
-}
-
-.dv-active-tab .dock-tab-icon {
-    color: var(--accent);
-}
-
-.dock-tab-title {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.dock-actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    height: 100%;
-    padding-right: 2px;
-}
-
-.dock-actions .icon-button {
-    width: 24px;
-    height: 24px;
-    color: var(--text-2);
-}
-
-.dock-actions .icon-button:hover {
-    color: var(--text-0);
-}
-
-/* Panels use renderer "always", so they live in dockview's overlay, which is a plain block. */
+/* Groups use renderer "always", so they live in dockview's overlay, which is a plain block. */
 .syntext-dock .dv-render-overlay {
     display: flex;
     flex-direction: column;
@@ -151,31 +60,13 @@
     overflow: hidden;
 }
 
-/* Sashes are invisible until hovered or dragged, then show a thin accent line. */
-.syntext-dock .dv-sash {
-    border-radius: 2px;
-}
-
-/* Floating groups get the overlay shadow so they read as lifted above the grid. */
-.syntext-dock .dv-resize-container {
-    border-radius: var(--radius) !important;
-    box-shadow: var(--shadow-overlay);
-}
-
-.syntext-dock .dv-resize-container .dv-groupview {
-    box-shadow: none;
-}
-
-.syntext-dock .dv-drop-target-anchor {
-    border-radius: var(--radius-small);
-}
-
+.syntext-dock .dv-drop-target-anchor,
 .syntext-dock .dv-drop-target-anchor.dv-drop-target-content {
-    border-radius: var(--radius);
+    border-radius: 0;
 }
 
-.syntext-dock .dv-tab-ghost-drag {
-    background: var(--bg-3);
-    color: var(--text-0);
-    border-radius: var(--radius-small);
+/* One group has nothing to close or maximize. */
+.editor-dock.single-group .maximize-group,
+.editor-dock.single-group .close-group {
+    display: none;
 }

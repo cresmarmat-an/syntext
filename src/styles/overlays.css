@@ -334,6 +334,23 @@
     font-size: var(--font-size-small);
 }
 
+/* A submenu's row stays lit while its menu is open beside it. */
+.context-menu-item.has-submenu.open {
+    background: var(--active);
+}
+
+.context-menu-chevron {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    margin-right: -4px;
+    color: var(--text-2);
+}
+
+.context-menu-shortcut {
+    margin-left: 16px;
+}
+
 .context-menu-separator {
     height: 1px;
     margin: 4px 6px;

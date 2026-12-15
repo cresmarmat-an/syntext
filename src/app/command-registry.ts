@@ -103,6 +103,11 @@ export class CommandRegistry {
         return this.commands.has(id);
     }
 
+    // The command's title as the palette shows it, or null when no such command is registered.
+    titleOf(id: string): string | null {
+        return this.commands.get(id)?.definition.title ?? null;
+    }
+
     execute(id: string): void {
         const command = this.commands.get(id);
         if (command === undefined) {

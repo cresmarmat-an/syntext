@@ -1,6 +1,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
+import { Emitter } from "../../core/emitter";
 import type { TerminalBackend, TerminalEvent } from "../../platform/backend";
 import { h, iconButton } from "../dom";
 import { icon } from "../icons";
@@ -16,7 +17,7 @@ export interface TerminalDependencies {
 
 const TERMINAL_FONT_SIZE = 12.5;
 const SCROLLBACK_LINES = 5_000;
-// How many frames focus waits for the dock to show a hidden terminal card.
+// How many frames focus waits for the panel to show a hidden terminal.
 const FOCUS_RETRY_FRAMES = 10;
 
 // One shell: an xterm.js view connected to a pseudo terminal in the Rust backend.
@@ -112,24 +113,33 @@ class TerminalSession {
 }
 
 /*
-    The Terminal card: numbered shells as tabs. Shells keep running while the card is hidden
-    and are killed when their tab is closed.
+    The Terminal view: numbered shells, with tabs once there is more than one. Shells keep
+    running while the view is hidden and are killed when their tab is closed.
 */
 export class TerminalPanel {
+    readonly title = "Terminal";
     readonly element: HTMLElement;
-    private readonly tabStrip = h("div", { className: "tab-row", attrs: { role: "tablist" } });
+    // New Terminal and Kill Terminal, shown in the panel header.
+    readonly actions: readonly HTMLElement[];
+    // The last shell was closed, so the panel can close too.
+    readonly onDidCloseLast = new Emitter<void>();
+    private readonly tabStrip = h("div", { className: "terminal-tabs", attrs: { role: "tablist" } });
     private readonly surfaces = h("div", { className: "terminal-surfaces" });
     private readonly sessions: TerminalSession[] = [];
     private active: TerminalSession | null = null;
     private nextNumber = 1;
     private readonly resizeObserver: ResizeObserver;
     private startWhenVisible = false;
-    // Set when focus is asked for before the shell is on screen, as when the card is first shown.
+    // Set when focus is asked for before the shell is on screen, as when the panel first opens.
     private focusWhenReady = false;
 
     constructor(private readonly deps: TerminalDependencies) {
-        const addButton = iconButton({ icon: icon("plus"), label: "New Terminal", onClick: () => void this.createSession() });
-        this.element = h("div", { className: "terminal-panel panel-body" }, h("div", { className: "tab-row-bar" }, this.tabStrip, addButton), this.surfaces);
+        this.actions = [
+            iconButton({ icon: icon("plus"), label: "New Terminal", onClick: () => void this.createSession() }),
+            iconButton({ icon: icon("trash"), label: "Kill Terminal", onClick: () => this.killActive() }),
+        ];
+        this.element = h("div", { className: "terminal-panel" }, this.tabStrip, this.surfaces);
+        this.updateTabs();
         this.resizeObserver = new ResizeObserver(() => {
             if (this.startWhenVisible && this.surfaces.clientWidth > 0) {
                 this.startWhenVisible = false;
@@ -142,7 +152,13 @@ export class TerminalPanel {
         this.resizeObserver.observe(this.surfaces);
     }
 
-    // Called when the card becomes visible; starts the first shell on first use.
+    setVisible(visible: boolean): void {
+        if (visible) {
+            this.onShow();
+        }
+    }
+
+    // Called when the view comes on screen; starts the first shell on first use.
     onShow(): void {
         if (this.sessions.length > 0) {
             this.active?.fit();
@@ -150,7 +166,7 @@ export class TerminalPanel {
             return;
         }
         /*
-            The dock is built while the welcome card hides it. Waiting until it is on screen
+            The panel can be built while it is hidden. Waiting until it is on screen
             starts the first shell in the folder the user opened, at its real size.
         */
         if (this.surfaces.clientWidth === 0) {
@@ -166,7 +182,7 @@ export class TerminalPanel {
     }
 
     /*
-        The first shell starts by itself when the card appears and leaves focus where it is,
+        The first shell starts by itself when the panel opens and leaves focus where it is,
         so the editor keeps the keyboard; a shell the user adds takes focus.
     */
     async createSession(focus = true): Promise<void> {
@@ -182,6 +198,7 @@ export class TerminalPanel {
         this.sessions.push(session);
         this.tabStrip.append(session.tab);
         this.surfaces.append(session.element);
+        this.updateTabs();
         this.activate(session, takeFocus);
         await session.start();
         if (takeFocus) {
@@ -205,7 +222,7 @@ export class TerminalPanel {
     }
 
     /*
-        The dock shows a card a frame after adding it, and a hidden shell cannot take the
+        The panel shows a view a frame after opening, and a hidden shell cannot take the
         keyboard, so focus is retried each frame until the shell is on screen.
     */
     private isOnScreen(): boolean {
@@ -240,6 +257,17 @@ export class TerminalPanel {
         }
     }
 
+    private killActive(): void {
+        if (this.active !== null) {
+            this.closeSession(this.active);
+        }
+    }
+
+    // One shell needs no tab; the strip appears when a second one starts.
+    private updateTabs(): void {
+        this.tabStrip.hidden = this.sessions.length < 2;
+    }
+
     private closeSession(session: TerminalSession): void {
         const index = this.sessions.indexOf(session);
         if (index < 0) {
@@ -249,11 +277,13 @@ export class TerminalPanel {
         session.dispose();
         session.tab.remove();
         session.element.remove();
+        this.updateTabs();
         const next = this.sessions[Math.min(index, this.sessions.length - 1)];
         if (next !== undefined) {
             this.activate(next);
         } else {
             this.active = null;
+            this.onDidCloseLast.emit();
         }
     }
 }
