@@ -1,3 +1,4 @@
+import { backStack } from "./back-stack";
 import { h } from "./dom";
 
 export interface ModalChoice<T> {
@@ -24,9 +25,9 @@ export function showChoice<T>(title: string, message: string, choices: ReadonlyA
             h("div", { className: "modal-message", text: message }),
             h("div", { className: "modal-actions" }, ...buttons),
         );
-        const backdrop = mountBackdrop(dialog, () => close(cancelValue));
+        const mounted = mountBackdrop(dialog, () => close(cancelValue));
         const close = (value: T): void => {
-            backdrop.remove();
+            mounted.unmount();
             resolve(value);
         };
         (buttons.find((_button, index) => choices[index]?.kind === "primary") ?? buttons[0])?.focus();
@@ -59,9 +60,9 @@ export function showPrompt(options: PromptOptions): Promise<string | null> {
             error,
             h("div", { className: "modal-actions" }, cancel, confirm),
         );
-        const backdrop = mountBackdrop(dialog, () => close(null));
+        const mounted = mountBackdrop(dialog, () => close(null));
         const close = (value: string | null): void => {
-            backdrop.remove();
+            mounted.unmount();
             resolve(value);
         };
         const submit = (): void => {
@@ -85,7 +86,11 @@ export function showPrompt(options: PromptOptions): Promise<string | null> {
     });
 }
 
-function mountBackdrop(dialog: HTMLElement, onDismiss: () => void): HTMLElement {
+interface MountedDialog {
+    unmount(): void;
+}
+
+function mountBackdrop(dialog: HTMLElement, onDismiss: () => void): MountedDialog {
     const backdrop = h("div", { className: "modal-backdrop" }, dialog);
     backdrop.addEventListener("mousedown", (event) => {
         if (event.target === backdrop) {
@@ -99,5 +104,12 @@ function mountBackdrop(dialog: HTMLElement, onDismiss: () => void): HTMLElement 
         }
     });
     document.body.append(backdrop);
-    return backdrop;
+    // Back on Android dismisses the dialog like Escape.
+    const back = backStack.push(onDismiss);
+    return {
+        unmount: () => {
+            back.dispose();
+            backdrop.remove();
+        },
+    };
 }

@@ -1,32 +1,64 @@
 /*
-    Phone layout: one flat editor, a compact status line, a key row that appears while typing,
-    and a bottom navigation that opens Files, Search, Outline and Extensions as a sheet.
-    Insets keep controls clear of notches and the gesture bar.
+    Phone layout: a title bar with a Go to File box, the editor, a compact status line and a
+    bottom bar (Files, Search, Tabs, Commands, More) that opens each view as a sheet. While the
+    keyboard is up, a row of coding keys takes the bar's place. In landscape the bar becomes a
+    rail on the left and sheets open beside it. Insets keep controls clear of notches and the
+    gesture bar; --app-height follows the part of the screen the keyboard leaves visible.
 */
 .workbench.mobile {
-    height: 100dvh;
+    --touch-target: 44px;
+    --rail-width: 72px;
+    position: relative;
+    top: var(--app-top, 0px);
+    height: var(--app-height, 100dvh);
     padding-top: env(safe-area-inset-top);
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
 }
 
 .workbench.mobile .titlebar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 6px;
-    padding: 0 6px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    height: 52px;
+    padding: 0 4px 0 8px;
+}
+
+.workbench.mobile .titlebar-section.left {
+    display: none;
 }
 
 .workbench.mobile .titlebar-center {
-    justify-content: flex-end;
+    justify-content: stretch;
 }
 
-.workbench.mobile .breadcrumb {
-    max-width: 100%;
+.workbench.mobile .titlebar .icon-button {
+    width: var(--touch-target);
+    height: var(--touch-target);
 }
 
-.workbench.mobile .icon-button {
-    width: 34px;
-    height: 34px;
+.workbench.mobile .titlebar .icon-button .icon {
+    width: 20px;
+    height: 20px;
+}
+
+.mobile-location {
+    justify-content: flex-start;
+    width: 100%;
+    height: 40px;
+    padding: 0 4px 0 12px;
+    border-radius: var(--radius);
+}
+
+.mobile-location .command-center-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.mobile-location .breadcrumb {
+    flex: 1;
+    max-width: none;
+    padding: 0;
+    font-size: 13px;
 }
 
 .mobile-shell {
@@ -36,14 +68,23 @@
     min-height: 0;
 }
 
-/* Without a folder the welcome page takes the editor's place; the bottom navigation stays. */
-.mobile-shell > .welcome {
+.mobile-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* Without a folder the welcome page takes the editor's place; the bottom bar stays. */
+.mobile-main > .welcome {
     flex: 1;
     min-height: 0;
 }
 
-.mobile-shell.showing-welcome > .mobile-editor,
-.mobile-shell.showing-welcome > .key-accessory {
+.mobile-shell.showing-welcome .mobile-editor,
+.mobile-shell.showing-welcome .key-accessory {
     display: none;
 }
 
@@ -52,12 +93,26 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    border-top: 1px solid var(--border-soft);
 }
 
 /* The title bar already shows the open file's folder path, so the editor gives that row to text. */
 .workbench.mobile .editor-breadcrumbs {
     display: none;
+}
+
+/* Tabs and their close buttons are finger sized; the Tabs sheet lists them too. */
+.workbench.mobile .editor-group-header {
+    height: 42px;
+}
+
+.workbench.mobile .editor-tab {
+    max-width: 200px;
+    padding: 0 2px 0 12px;
+}
+
+.workbench.mobile .editor-tab-close {
+    width: 36px;
+    height: 36px;
 }
 
 .statusbar.compact {
@@ -72,58 +127,12 @@
     overflow: hidden;
 }
 
-.key-accessory {
-    display: none;
-    align-items: center;
-    gap: 4px;
-    padding: 6px;
-    border-top: 1px solid var(--border-soft);
-    background: var(--bg-1);
-}
-
-.mobile-shell.editor-focused .key-accessory {
-    display: flex;
-}
-
-/* While typing, the keyboard covers the navigation, so the key row takes its place. */
-.mobile-shell.editor-focused .mobile-nav {
-    display: none;
-}
-
-.key-accessory-symbols {
-    display: flex;
-    flex: 1;
-    gap: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.key-accessory-symbols::-webkit-scrollbar {
-    display: none;
-}
-
-.accessory-key {
-    flex: none;
-    min-width: 36px;
-    height: 36px;
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-small);
-    background: var(--bg-3);
-    color: var(--text-0);
-    box-shadow: var(--shadow-control);
-}
-
-.accessory-key.symbol {
-    padding: 0 8px;
-    font-family: var(--font-mono);
-    font-size: 15px;
-}
-
 .mobile-nav {
     display: flex;
+    flex: none;
     justify-content: space-around;
-    gap: 4px;
-    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    gap: 2px;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border-soft);
     background: var(--bg-1);
 }
@@ -133,29 +142,122 @@
     flex: 1;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 3px;
+    min-width: 0;
     max-width: 96px;
-    padding: 6px 0;
+    min-height: 52px;
+    padding: 4px 0;
     border: 0;
     border-radius: var(--radius);
     background: transparent;
     color: var(--text-2);
     font: inherit;
-    font-size: var(--font-size-tiny);
-}
-
-.mobile-nav-button .icon {
-    width: 19px;
-    height: 19px;
+    font-size: 11px;
 }
 
 .mobile-nav-button.active {
-    background: var(--active);
     color: var(--text-0);
 }
 
+.mobile-nav-icon {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 28px;
+    border-radius: 14px;
+    transition: background var(--transition-fast);
+}
+
+.mobile-nav-button.active .mobile-nav-icon {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.mobile-nav-icon .icon {
+    width: 20px;
+    height: 20px;
+}
+
+.mobile-nav-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mobile-nav-badge {
+    position: absolute;
+    top: -2px;
+    left: 32px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--accent);
+    color: var(--bg-0);
+    font-size: var(--font-size-tiny);
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+
+/*
+    The coding keys show while the editor has focus. With the keyboard up they replace the
+    bottom bar; once it is put away, the bar comes back under them.
+*/
+.key-accessory {
+    display: none;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+    border-top: 1px solid var(--border-soft);
+    background: var(--bg-1);
+}
+
+.mobile-shell.editor-focused .key-accessory {
+    display: flex;
+}
+
+.keyboard-open .mobile-shell.editor-focused .mobile-nav {
+    display: none;
+}
+
+.key-accessory-scroll {
+    display: flex;
+    flex: 1;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.key-accessory-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.key-accessory .accessory-key {
+    flex: none;
+    min-width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-small);
+    background: var(--bg-3);
+    color: var(--text-0);
+    box-shadow: var(--shadow-control);
+}
+
+.key-accessory .accessory-key.symbol {
+    padding: 0 10px;
+    font-family: var(--font-mono);
+    font-size: 16px;
+}
+
 .sheet-backdrop {
-    position: fixed;
+    position: absolute;
     inset: 0;
     z-index: 900;
     display: flex;
@@ -163,22 +265,29 @@
     background: var(--backdrop);
 }
 
-
 .sheet {
     display: flex;
     flex-direction: column;
     width: 100%;
-    height: min(78dvh, 640px);
-    padding-bottom: env(safe-area-inset-bottom);
+    height: min(88%, 680px);
     border-color: var(--border);
     border-bottom: 0;
     border-radius: var(--radius-large) var(--radius-large) 0 0;
     box-shadow: var(--shadow-overlay);
     animation: sheet-in 180ms ease-out;
+    transition: transform 160ms ease-out;
+}
+
+.sheet.dragging {
+    transition: none;
+}
+
+.sheet-grab {
+    flex: none;
+    touch-action: none;
 }
 
 .sheet-handle {
-    flex: none;
     width: 36px;
     height: 4px;
     margin: 8px auto 2px;
@@ -188,22 +297,26 @@
 
 .sheet-header {
     display: flex;
-    flex: none;
     align-items: center;
-    gap: 4px;
-    padding: 2px 8px 2px 16px;
+    gap: 2px;
+    min-height: 48px;
+    padding: 0 4px 0 16px;
 }
 
-.sheet-header .view-actions .icon-button {
-    width: 36px;
-    height: 36px;
+.sheet-header .icon-button {
+    width: var(--touch-target);
+    height: var(--touch-target);
 }
 
 .sheet-title {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
     color: var(--text-0);
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .sheet-body {
@@ -211,23 +324,25 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 /* Rows are taller on touch screens so they are easy to hit. */
 .workbench.mobile .tree-row,
 .workbench.mobile .outline-row,
 .workbench.mobile .search-file {
-    height: 36px;
+    height: 40px;
 }
 
 .workbench.mobile .search-match {
-    padding-top: 8px;
-    padding-bottom: 8px;
+    padding-top: 10px;
+    padding-bottom: 10px;
 }
 
 .workbench.mobile .panel-filter,
 .workbench.mobile .search-field {
-    height: 36px;
+    height: 40px;
 }
 
 .workbench.mobile .quick-input-backdrop {
@@ -235,12 +350,239 @@
 }
 
 .workbench.mobile .quick-input-item {
-    height: 40px;
+    height: 44px;
+}
+
+.open-editors-list {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0 8px;
+}
+
+.open-editor-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 4px 0 8px;
+}
+
+.open-editor-row.active {
+    background: var(--active);
+}
+
+.open-editor-main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-0);
+    font: inherit;
+    text-align: left;
+}
+
+.open-editor-main > .icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+.open-editor-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.open-editor-name,
+.open-editor-folder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.open-editor-name {
+    font-size: 14px;
+}
+
+.open-editor-row.active .open-editor-name {
+    font-weight: 600;
+}
+
+.open-editor-folder {
+    color: var(--text-2);
+    font-size: 12px;
+}
+
+.open-editor-dirty {
+    display: flex;
+    flex: none;
+    color: var(--accent);
+}
+
+.open-editor-dirty .icon {
+    width: 10px;
+    height: 10px;
+}
+
+.open-editor-row .open-editor-close {
+    flex: none;
+    width: var(--touch-target);
+    height: var(--touch-target);
+}
+
+.more-view {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 0 12px;
+}
+
+.more-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.more-group-label {
+    padding: 12px 20px 4px;
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.more-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 48px;
+    padding: 0 20px;
+    border: 0;
+    background: transparent;
+    color: var(--text-0);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+}
+
+.more-row:active:not(:disabled) {
+    background: var(--active);
+}
+
+.more-row:disabled {
+    color: var(--text-3);
+}
+
+.more-row .icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--text-1);
+}
+
+.more-row:disabled .icon {
+    color: var(--text-3);
+}
+
+.more-row-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/*
+    Landscape phones have little height, so the bar becomes a rail on the left and sheets open
+    as a side panel beside it, leaving the editor visible on the right.
+*/
+@media (orientation: landscape) {
+    .workbench.mobile .titlebar {
+        height: 44px;
+    }
+
+    .workbench.mobile .mobile-location {
+        height: 34px;
+    }
+
+    .workbench.mobile .editor-group-header {
+        height: 38px;
+    }
+
+    .mobile-shell {
+        flex-direction: row;
+    }
+
+    .mobile-main {
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .mobile-nav {
+        order: -1;
+        flex-direction: column;
+        justify-content: flex-start;
+        width: var(--rail-width);
+        padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+        overflow-y: auto;
+        border-top: 0;
+        border-right: 1px solid var(--border-soft);
+    }
+
+    .mobile-nav-button {
+        flex: none;
+        max-width: none;
+        min-height: 48px;
+        padding: 2px 0;
+    }
+
+    .mobile-nav-icon {
+        width: 48px;
+        height: 26px;
+    }
+
+    .mobile-nav-badge {
+        left: 28px;
+    }
+
+    /* With the keyboard up the rail stays: it takes no height from the editor. */
+    .keyboard-open .mobile-shell.editor-focused .mobile-nav {
+        display: flex;
+    }
+
+    .sheet-backdrop {
+        align-items: stretch;
+        justify-content: flex-start;
+    }
+
+    .sheet {
+        width: min(400px, 62vw);
+        height: 100%;
+        border-top: 0;
+        border-left: 0;
+        border-radius: 0 var(--radius-large) 0 0;
+        animation-name: sheet-in-side;
+    }
+
+    .sheet-handle {
+        display: none;
+    }
 }
 
 @keyframes sheet-in {
     from {
         transform: translateY(24px);
+        opacity: 0;
+    }
+}
+
+@keyframes sheet-in-side {
+    from {
+        transform: translateX(-24px);
         opacity: 0;
     }
 }

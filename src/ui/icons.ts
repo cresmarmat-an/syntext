@@ -30,6 +30,10 @@ const ICON_PATHS = {
     chevronDown: '<path d="M6.5 10l5.5 5.5 5.5-5.5"/>',
     arrowLeft: '<path d="M19 12H5.5M11 6.5L5.5 12l5.5 5.5"/>',
     arrowRight: '<path d="M5 12h13.5M13 6.5l5.5 5.5-5.5 5.5"/>',
+    arrowUp: '<path d="M12 19V5.5M6.5 11L12 5.5l5.5 5.5"/>',
+    arrowDown: '<path d="M12 5v13.5M6.5 13l5.5 5.5 5.5-5.5"/>',
+    // A keyboard with an arrow under it: put the on-screen keyboard away.
+    keyboardHide: '<rect x="3" y="3.5" width="18" height="10.5" rx="2"/><path d="M6.5 7h.5M9.5 7h.5M12.5 7h.5M15.5 7h.5M9 10.5h6M9.5 17.5l2.5 2.5 2.5-2.5"/>',
     plus: '<path d="M12 5.5v13M5.5 12h13"/>',
     refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>',
     collapse: '<path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/>',
@@ -73,6 +77,8 @@ const ICON_PATHS = {
     // An arrow into a tray: an update is ready to install.
     download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 16.5v1.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1.5"/>',
     folderClose: '<path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2h7.4a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10 11.5l4 4M14 11.5l-4 4"/>',
+    // A page with a tab on top, for the list of open files.
+    tabs: '<path d="M3.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V10.5a1.5 1.5 0 0 0-1.5-1.5H3.5z"/><path d="M3.5 9V5.5A1.5 1.5 0 0 1 5 4h5a1.5 1.5 0 0 1 1.5 1.5V9M14 6.5h4.5"/>',
     copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
 } as const;
 

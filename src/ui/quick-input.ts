@@ -1,3 +1,5 @@
+import type { Disposable } from "../core/emitter";
+import { backStack } from "./back-stack";
 import { h } from "./dom";
 import { highlightText } from "./highlight";
 
@@ -44,6 +46,7 @@ export class QuickInput {
     private selected = 0;
     private requestId = 0;
     private returnFocus: HTMLElement | null = null;
+    private back: Disposable | null = null;
 
     constructor(
         parent: HTMLElement,
@@ -73,6 +76,7 @@ export class QuickInput {
         this.input.placeholder = options.placeholder;
         this.input.value = options.value;
         this.backdrop.hidden = false;
+        this.back ??= backStack.push(() => this.close());
         this.input.focus();
         // Keep a typed prefix such as ">" but place the caret after it.
         this.input.setSelectionRange(options.value.length, options.value.length);
@@ -84,6 +88,8 @@ export class QuickInput {
             return;
         }
         this.backdrop.hidden = true;
+        this.back?.dispose();
+        this.back = null;
         this.provider = null;
         this.requestId++;
         if (restoreFocus) {

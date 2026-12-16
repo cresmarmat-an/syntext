@@ -1,15 +1,21 @@
-import { cursorCharLeft, cursorCharRight, insertTab, redo, undo } from "@codemirror/commands";
+import { cursorCharLeft, cursorCharRight, cursorLineDown, cursorLineUp, insertTab, redo, undo } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
-import { DisposableStore, toDisposable } from "../core/emitter";
+import type { CommandRegistry } from "../app/command-registry";
+import { DisposableStore, toDisposable, type Disposable } from "../core/emitter";
 import type { EditorArea } from "../editor/editor-area";
 import type { EditorGroup } from "../editor/editor-group";
+import { backStack } from "../ui/back-stack";
 import { h, iconButton } from "../ui/dom";
 import { icon, type IconName } from "../ui/icons";
+import { MobileViewport } from "../ui/mobile-viewport";
+import { MoreView } from "../ui/panels/more-view";
+import { OpenEditorsView } from "../ui/panels/open-editors-view";
 import type { WorkbenchView } from "../ui/view";
 import type { PanelViewId, Shell, SideViewId } from "./shell";
 
 export interface MobileShellDependencies {
     editors: EditorArea;
+    commands: CommandRegistry;
     explorer: WorkbenchView;
     search: WorkbenchView;
     outline: WorkbenchView;
@@ -17,30 +23,63 @@ export interface MobileShellDependencies {
     output: WorkbenchView;
     // The compact status bar, placed between the editor and the coding keys.
     statusbar: HTMLElement;
+    fileIcon: (path: string, languageId: string) => Element;
+    workspaceRoot: () => string | null;
 }
 
-type SheetView = SideViewId | PanelViewId;
+// Everything the sheet can show: the side bar and panel views plus the phone's own lists.
+type SheetId = SideViewId | PanelViewId | "tabs" | "more";
+
+type NavId = "explorer" | "search" | "tabs" | "commands" | "more";
 
 interface NavItem {
-    view: SideViewId;
+    id: NavId;
     label: string;
     icon: IconName;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-    { view: "explorer", label: "Files", icon: "files" },
-    { view: "search", label: "Search", icon: "search" },
-    { view: "outline", label: "Outline", icon: "outline" },
-    { view: "extensions", label: "Extensions", icon: "extensions" },
+    { id: "explorer", label: "Files", icon: "files" },
+    { id: "search", label: "Search", icon: "search" },
+    { id: "tabs", label: "Tabs", icon: "tabs" },
+    { id: "commands", label: "Commands", icon: "commandPalette" },
+    { id: "more", label: "More", icon: "moreHorizontal" },
 ];
+
+const SHEET_TITLES: Readonly<Record<SheetId, string>> = {
+    explorer: "Files",
+    search: "Search",
+    outline: "Outline",
+    extensions: "Extensions",
+    output: "Output",
+    terminal: "Terminal",
+    tabs: "Open Files",
+    more: "More",
+};
+
+// Views opened from More light up the More button, so the bar shows where the sheet came from.
+const NAV_FOR_SHEET: Readonly<Record<SheetId, NavId>> = {
+    explorer: "explorer",
+    search: "search",
+    tabs: "tabs",
+    more: "more",
+    outline: "more",
+    extensions: "more",
+    output: "more",
+    terminal: "more",
+};
 
 // Characters that are slow to reach on phone keyboards, offered above the keyboard.
 const ACCESSORY_SYMBOLS = ["{", "}", "(", ")", "[", "]", ";", "=", "\"", "'", "<", ">", "/", ":"];
 
+// How far the sheet must be dragged down by its top to close it.
+const SHEET_DISMISS_PX = 80;
+
 /*
-    The phone layout: one editor, views in a bottom sheet opened from the bottom bar, and a row
-    of coding keys above the on-screen keyboard while the editor has focus. The sheet takes
-    the place of the desktop side bar and panel, so one view shows at a time.
+    The phone layout: one editor, a bottom bar (a side rail when the phone is held sideways)
+    with Files, Search, Tabs, Commands and More, and a sheet that shows one view at a time.
+    A row of coding keys sits above the on-screen keyboard while the editor has focus.
+    The Android back gesture closes the sheet, and the keyboard closes with its own key.
 */
 export class MobileShell implements Shell {
     readonly element: HTMLElement;
@@ -48,72 +87,67 @@ export class MobileShell implements Shell {
     readonly canSplitEditor = false;
 
     private readonly group: EditorGroup;
-    private readonly views: ReadonlyMap<SheetView, WorkbenchView>;
+    private readonly views: ReadonlyMap<SheetId, WorkbenchView>;
+    private readonly openEditors: OpenEditorsView;
+    private readonly more: MoreView;
+    private readonly main: HTMLElement;
     private readonly sheet: HTMLElement;
+    private readonly sheetCard: HTMLElement;
     private readonly sheetTitle = h("div", { className: "sheet-title" });
     private readonly sheetActions = h("div", { className: "view-actions" });
     private readonly sheetBody = h("div", { className: "sheet-body" });
-    private readonly navButtons = new Map<SideViewId, HTMLButtonElement>();
-    private readonly accessory: HTMLElement;
+    private readonly navButtons = new Map<NavId, HTMLButtonElement>();
+    private readonly tabCount = h("span", { className: "mobile-nav-badge", attrs: { hidden: "" } });
     private readonly disposables = new DisposableStore();
-    private current: SheetView | null = null;
+    private readonly viewport: MobileViewport;
+    private current: SheetId | null = null;
+    private sheetBack: Disposable | null = null;
     private welcome: HTMLElement | null = null;
 
-    constructor(deps: MobileShellDependencies) {
+    constructor(private readonly deps: MobileShellDependencies) {
         this.group = deps.editors.activeGroup ?? deps.editors.allGroups[0] ?? deps.editors.createGroup();
-        this.views = new Map<SheetView, WorkbenchView>([
+        this.openEditors = new OpenEditorsView({ group: this.group, fileIcon: deps.fileIcon, workspaceRoot: deps.workspaceRoot });
+        this.more = new MoreView(deps.commands);
+        this.views = new Map<SheetId, WorkbenchView>([
             ["explorer", deps.explorer],
             ["search", deps.search],
             ["outline", deps.outline],
             ["extensions", deps.extensions],
             ["output", deps.output],
+            ["tabs", this.openEditors],
+            ["more", this.more],
         ]);
-        this.accessory = this.buildAccessory();
 
-        const sheetCard = h(
-            "div",
-            { className: "sheet card", attrs: { role: "dialog" } },
-            h("div", { className: "sheet-handle" }),
-            h("div", { className: "sheet-header" }, this.sheetTitle, this.sheetActions, iconButton({ icon: icon("close"), label: "Close", onClick: () => this.closeSheet() })),
-            this.sheetBody,
-        );
-        this.sheet = h("div", { className: "sheet-backdrop", attrs: { hidden: "" } }, sheetCard);
+        const closeButton = iconButton({ icon: icon("close"), label: "Close", className: "sheet-close", onClick: () => this.closeSheet() });
+        const grab = h("div", { className: "sheet-grab" }, h("div", { className: "sheet-handle" }), h("div", { className: "sheet-header" }, this.sheetTitle, this.sheetActions, closeButton));
+        this.sheetCard = h("div", { className: "sheet card", attrs: { role: "dialog", "aria-modal": "true" } }, grab, this.sheetBody);
+        this.sheet = h("div", { className: "sheet-backdrop", attrs: { hidden: "" } }, this.sheetCard);
         this.sheet.addEventListener("click", (event) => {
             if (event.target === this.sheet) {
                 this.closeSheet();
             }
         });
+        this.addSwipeToClose(grab);
 
-        const nav = h("nav", { className: "mobile-nav" });
-        for (const item of NAV_ITEMS) {
-            const button = h("button", { className: "mobile-nav-button", attrs: { type: "button" } }, icon(item.icon), h("span", { text: item.label }));
-            button.addEventListener("click", () => this.toggleSheet(item.view));
-            this.navButtons.set(item.view, button);
-            nav.append(button);
-        }
+        // Sheets cover the editor only, so the title bar and the bottom bar stay in reach.
+        this.main = h("div", { className: "mobile-main" }, h("div", { className: "mobile-editor" }, this.group.element), deps.statusbar, this.buildAccessory(), this.sheet);
+        this.element = h("div", { className: "mobile-shell" }, this.main, this.buildNav());
 
-        this.element = h("div", { className: "mobile-shell" }, h("div", { className: "mobile-editor" }, this.group.element), deps.statusbar, this.accessory, nav, this.sheet);
-
+        this.viewport = this.disposables.add(new MobileViewport(document.documentElement));
+        this.disposables.add(this.openEditors.onDidPick.on(() => this.closeSheet()));
+        this.disposables.add(this.more.onWillRun.on(() => this.closeSheet()));
         // Opening a file from the sheet means the user wants to read it, so the sheet gets out of the way.
         this.disposables.add(deps.editors.onDidChangeActiveEditor.on(() => this.closeSheet()));
-        const onFocusIn = (): void => this.element.classList.add("editor-focused");
-        const onFocusOut = (): void => this.element.classList.remove("editor-focused");
-        this.group.element.addEventListener("focusin", onFocusIn);
-        this.group.element.addEventListener("focusout", onFocusOut);
-        this.disposables.add(
-            toDisposable(() => {
-                this.group.element.removeEventListener("focusin", onFocusIn);
-                this.group.element.removeEventListener("focusout", onFocusOut);
-            }),
-        );
+        this.disposables.add(this.group.onDidChangeTabs.on(() => this.renderTabCount()));
+        this.renderTabCount();
+        this.trackEditorFocus();
     }
 
     dispose(): void {
+        this.closeSheet();
+        this.openEditors.dispose();
+        this.more.dispose();
         this.disposables.dispose();
-    }
-
-    private get visibleSideView(): SideViewId | null {
-        return this.current === null || this.current === "output" || this.current === "terminal" ? null : this.current;
     }
 
     showSideView(view: SideViewId, focus: boolean): void {
@@ -121,16 +155,12 @@ export class MobileShell implements Shell {
     }
 
     toggleSideView(view: SideViewId): void {
-        if (this.current === view) {
-            this.closeSheet();
-        } else {
-            this.openSheet(view, true);
-        }
+        this.toggleSheet(view, true);
     }
 
     // The bottom bar is always there, so this only closes an open sheet or opens the files.
     toggleSideBar(): void {
-        if (this.visibleSideView !== null) {
+        if (this.current !== null) {
             this.closeSheet();
         } else {
             this.openSheet("explorer", true);
@@ -144,10 +174,8 @@ export class MobileShell implements Shell {
     }
 
     togglePanelView(view: PanelViewId): void {
-        if (this.current === view) {
-            this.closeSheet();
-        } else {
-            this.showPanelView(view, true);
+        if (this.panelViews.includes(view)) {
+            this.toggleSheet(view, true);
         }
     }
 
@@ -155,12 +183,12 @@ export class MobileShell implements Shell {
         this.togglePanelView("output");
     }
 
-    // The welcome page covers the whole phone screen until a folder is open.
+    // The welcome page takes the editor's place until a folder is open; the bar stays usable.
     setWelcome(element: HTMLElement, visible: boolean): void {
         if (this.welcome !== element) {
             this.welcome?.remove();
             this.welcome = element;
-            this.element.prepend(element);
+            this.main.prepend(element);
         }
         element.hidden = !visible;
         this.element.classList.toggle("showing-welcome", visible);
@@ -173,29 +201,63 @@ export class MobileShell implements Shell {
         this.closeSheet();
     }
 
-    private toggleSheet(view: SheetView): void {
-        if (this.current === view) {
+    private buildNav(): HTMLElement {
+        const nav = h("nav", { className: "mobile-nav", attrs: { "aria-label": "Views" } });
+        for (const item of NAV_ITEMS) {
+            const iconSlot = h("span", { className: "mobile-nav-icon" }, icon(item.icon), item.id === "tabs" ? this.tabCount : null);
+            const button = h("button", { className: "mobile-nav-button", attrs: { type: "button" } }, iconSlot, h("span", { className: "mobile-nav-label", text: item.label }));
+            button.addEventListener("click", () => this.onNavClick(item.id));
+            this.navButtons.set(item.id, button);
+            nav.append(button);
+        }
+        return nav;
+    }
+
+    private onNavClick(id: NavId): void {
+        if (id === "commands") {
+            this.closeSheet();
+            this.deps.commands.execute("workbench.commandPalette");
+            return;
+        }
+        // Tapping More while a view opened from it is showing goes back to the More list.
+        if (id === "more" && this.current !== null && this.current !== "more" && NAV_FOR_SHEET[this.current] === "more") {
+            this.openSheet("more", false);
+            return;
+        }
+        this.toggleSheet(id, false);
+    }
+
+    private toggleSheet(id: SheetId, focus: boolean): void {
+        if (this.current === id) {
             this.closeSheet();
         } else {
-            this.openSheet(view, false);
+            this.openSheet(id, focus);
         }
     }
 
-    private openSheet(view: SheetView, focus: boolean): void {
-        const content = this.views.get(view);
+    private openSheet(id: SheetId, focus: boolean): void {
+        const content = this.views.get(id);
         if (content === undefined) {
             return;
         }
-        if (this.current !== null && this.current !== view) {
+        if (this.current !== null && this.current !== id) {
             this.views.get(this.current)?.setVisible?.(false);
         }
-        this.current = view;
-        this.sheetTitle.textContent = NAV_ITEMS.find((item) => item.view === view)?.label ?? content.title;
+        // The keyboard would cover the sheet, so the editor lets go of it first.
+        const focused = document.activeElement;
+        if (focused instanceof HTMLElement && this.group.element.contains(focused)) {
+            focused.blur();
+        }
+        this.current = id;
+        this.sheetTitle.textContent = SHEET_TITLES[id];
+        this.sheetCard.setAttribute("aria-label", SHEET_TITLES[id]);
         this.sheetActions.replaceChildren(...content.actions);
         this.sheetBody.replaceChildren(content.element);
         content.element.hidden = false;
         this.sheet.hidden = false;
+        this.sheetCard.style.transform = "";
         content.setVisible?.(true);
+        this.sheetBack ??= backStack.push(() => this.closeSheet());
         if (focus) {
             content.focus();
         }
@@ -209,23 +271,95 @@ export class MobileShell implements Shell {
         this.views.get(this.current)?.setVisible?.(false);
         this.current = null;
         this.sheet.hidden = true;
+        this.sheetBack?.dispose();
+        this.sheetBack = null;
         this.updateNav();
     }
 
     private updateNav(): void {
-        for (const [view, button] of this.navButtons) {
-            const active = this.current === view;
-            button.classList.toggle("active", active);
-            button.setAttribute("aria-pressed", String(active));
+        const active = this.current === null ? null : NAV_FOR_SHEET[this.current];
+        for (const [id, button] of this.navButtons) {
+            button.classList.toggle("active", id === active);
+            button.setAttribute("aria-pressed", String(id === active));
         }
+    }
+
+    private renderTabCount(): void {
+        const count = this.group.tabSummaries.length;
+        this.tabCount.hidden = count === 0;
+        this.tabCount.textContent = count > 99 ? "99+" : String(count);
+        this.navButtons.get("tabs")?.setAttribute("aria-label", count === 0 ? "Tabs" : `Tabs, ${count} open`);
+    }
+
+    // Dragging the sheet down by its top far enough closes it, as on other Android sheets.
+    private addSwipeToClose(grab: HTMLElement): void {
+        let startY: number | null = null;
+        let pointerId = -1;
+        const reset = (): void => {
+            startY = null;
+            this.sheetCard.style.transform = "";
+            this.sheetCard.classList.remove("dragging");
+        };
+        grab.addEventListener("pointerdown", (event) => {
+            if (event.pointerType !== "touch" || (event.target instanceof Element && event.target.closest("button") !== null)) {
+                return;
+            }
+            startY = event.clientY;
+            pointerId = event.pointerId;
+            grab.setPointerCapture(pointerId);
+            this.sheetCard.classList.add("dragging");
+        });
+        grab.addEventListener("pointermove", (event) => {
+            if (startY === null || event.pointerId !== pointerId) {
+                return;
+            }
+            this.sheetCard.style.transform = `translateY(${Math.max(0, event.clientY - startY)}px)`;
+        });
+        grab.addEventListener("pointerup", (event) => {
+            if (startY === null || event.pointerId !== pointerId) {
+                return;
+            }
+            const distance = event.clientY - startY;
+            reset();
+            if (distance >= SHEET_DISMISS_PX) {
+                this.closeSheet();
+            }
+        });
+        grab.addEventListener("pointercancel", reset);
+    }
+
+    /*
+        While the keyboard is up, the coding keys take the bottom bar's place. Once the keyboard
+        is put away (its own key or Back), the bar returns even though the editor keeps focus.
+    */
+    private trackEditorFocus(): void {
+        const onFocusIn = (): void => this.element.classList.add("editor-focused");
+        const onFocusOut = (): void => this.element.classList.remove("editor-focused");
+        this.group.element.addEventListener("focusin", onFocusIn);
+        this.group.element.addEventListener("focusout", onFocusOut);
+        this.disposables.add(
+            toDisposable(() => {
+                this.group.element.removeEventListener("focusin", onFocusIn);
+                this.group.element.removeEventListener("focusout", onFocusOut);
+            }),
+        );
+        // The caret stays in view when the keyboard takes away part of the screen.
+        this.disposables.add(
+            this.viewport.onDidChangeKeyboard.on((open) => {
+                if (open && this.group.element.contains(document.activeElement)) {
+                    const view = this.group.view;
+                    requestAnimationFrame(() => view.dispatch({ scrollIntoView: true }));
+                }
+            }),
+        );
     }
 
     private buildAccessory(): HTMLElement {
         const run = (command: (view: EditorView) => boolean) => () => {
             command(this.group.view);
         };
-        const commandKey = (iconName: IconName, label: string, command: (view: EditorView) => boolean): HTMLButtonElement => {
-            const button = iconButton({ icon: icon(iconName), label, className: "accessory-key", onClick: run(command) });
+        const commandKey = (iconName: IconName, label: string, onPress: () => void): HTMLButtonElement => {
+            const button = iconButton({ icon: icon(iconName), label, className: "accessory-key", onClick: onPress });
             keepEditorFocus(button);
             return button;
         };
@@ -234,19 +368,26 @@ export class MobileShell implements Shell {
             keepEditorFocus(button);
             button.addEventListener("click", () => {
                 const view = this.group.view;
-                view.dispatch(view.state.replaceSelection(symbol));
+                view.dispatch(view.state.replaceSelection(symbol), { scrollIntoView: true });
             });
             return button;
         };
         return h(
             "div",
             { className: "key-accessory" },
-            commandKey("keyboardTab", "Tab", insertTab),
-            commandKey("undo", "Undo", undo),
-            commandKey("redo", "Redo", redo),
-            commandKey("arrowLeft", "Cursor Left", cursorCharLeft),
-            commandKey("arrowRight", "Cursor Right", cursorCharRight),
-            h("div", { className: "key-accessory-symbols" }, ...ACCESSORY_SYMBOLS.map(symbolKey)),
+            commandKey("keyboardHide", "Hide Keyboard", () => this.group.view.contentDOM.blur()),
+            h(
+                "div",
+                { className: "key-accessory-scroll" },
+                commandKey("keyboardTab", "Tab", run(insertTab)),
+                commandKey("undo", "Undo", run(undo)),
+                commandKey("redo", "Redo", run(redo)),
+                commandKey("arrowLeft", "Cursor Left", run(cursorCharLeft)),
+                commandKey("arrowUp", "Cursor Up", run(cursorLineUp)),
+                commandKey("arrowDown", "Cursor Down", run(cursorLineDown)),
+                commandKey("arrowRight", "Cursor Right", run(cursorCharRight)),
+                ...ACCESSORY_SYMBOLS.map(symbolKey),
+            ),
         );
     }
 }

@@ -2,6 +2,7 @@ import type { CommandRegistry } from "../../app/command-registry";
 import type { Settings } from "../../app/settings";
 import { SETTING_GROUPS, USER_SETTINGS, USER_SETTING_KEYS, type SettingDefinition, type SettingGroup, type UserSettingKey } from "../../app/settings-schema";
 import type { Disposable, Emitter } from "../../core/emitter";
+import { backStack } from "../back-stack";
 import { h, iconButton } from "../dom";
 import { icon, type IconName } from "../icons";
 import { KeyboardSection } from "./keyboard-section";
@@ -64,6 +65,7 @@ interface Section {
 */
 export class SettingsView {
     private backdrop: HTMLElement | null = null;
+    private back: Disposable | null = null;
     private search: HTMLInputElement | null = null;
     private keyboard: KeyboardSection | null = null;
     private sections: Section[] = [];
@@ -109,6 +111,8 @@ export class SettingsView {
         }
         this.backdrop?.remove();
         this.backdrop = null;
+        this.back?.dispose();
+        this.back = null;
         this.search = null;
         this.keyboard = null;
         this.sections = [];
@@ -202,6 +206,7 @@ export class SettingsView {
         });
         document.body.append(backdrop);
         this.backdrop = backdrop;
+        this.back = backStack.push(() => this.close());
 
         this.subscriptions.push(
             this.deps.settings.onDidChange.on((key) => this.refreshRow(key)),

@@ -10,6 +10,8 @@ export interface OpenFilesTrackerDependencies {
     workspace: WorkspaceService;
     documents: DocumentManager;
     editors: EditorArea;
+    // Phones leave the reopened file unfocused, so the keyboard does not cover it at launch.
+    focusRestoredFile: boolean;
 }
 
 // Opening or closing several tabs in a row writes the setting once.
@@ -72,7 +74,7 @@ export class OpenFilesTracker {
             await this.openQuietly(path, false);
         }
         if (record.active !== null) {
-            await this.openQuietly(record.active, true);
+            await this.openQuietly(record.active, this.deps.focusRestoredFile);
         }
     }
 

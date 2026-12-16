@@ -104,6 +104,16 @@ class ViewerTab {
 
 type GroupTab = TextTab | ViewerTab;
 
+// What a list of open files needs to know about one tab.
+export interface TabSummary {
+    readonly path: string;
+    readonly languageId: string;
+    readonly dirty: boolean;
+    // Pictures, PDFs and other files shown by a viewer.
+    readonly readOnly: boolean;
+    readonly active: boolean;
+}
+
 let nextGroupId = 1;
 
 /*
@@ -192,6 +202,27 @@ export class EditorGroup {
     // Paths of every tab in strip order, viewers included.
     get paths(): string[] {
         return this.tabs.map((tab) => tab.path);
+    }
+
+    // Every tab in strip order, for lists of open files such as the phone's Tabs sheet.
+    get tabSummaries(): TabSummary[] {
+        return this.tabs.map((tab) => ({
+            path: tab.path,
+            languageId: tab.type === "text" ? tab.session.languageId : "plaintext",
+            dirty: tab.type === "text" && tab.session.isDirty,
+            readOnly: tab.type === "viewer",
+            active: tab === this.active,
+        }));
+    }
+
+    // Shows the tab that has `path`. False when no tab has it.
+    activatePath(path: string): boolean {
+        const tab = this.tabs.find((candidate) => candidate.path === path);
+        if (tab === undefined) {
+            return false;
+        }
+        this.activate(tab);
+        return true;
     }
 
     viewerKindOf(path: string): ViewerKind | null {

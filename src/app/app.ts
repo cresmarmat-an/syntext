@@ -10,6 +10,7 @@ import { SymbolService } from "../editor/symbol-service";
 import { TextMateEngine, type GrammarProvider } from "../editor/textmate/engine";
 import { errorMessage, ExtensionService } from "../extensions/extension-service";
 import { ExtensionHost, type ExtensionHostEditor } from "../extensions/host/extension-host";
+import { bindAndroidBackButton } from "../platform/android-back-button";
 import type { Backend, OpenRequest } from "../platform/backend";
 import { createMemoryBackend } from "../platform/memory-backend";
 import { detectPlatform, type PlatformInfo } from "../platform/platform";
@@ -17,6 +18,7 @@ import { createTauriBackend } from "../platform/tauri-backend";
 import { DesktopShell } from "../shell/desktop-shell";
 import { MobileShell } from "../shell/mobile-shell";
 import type { Shell } from "../shell/shell";
+import { backStack } from "../ui/back-stack";
 import { h } from "../ui/dom";
 import { FileIconProvider } from "../ui/file-icons";
 import { showChoice } from "../ui/modal";
@@ -257,10 +259,21 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
     const statusbar = new Statusbar({ editors, workspace, extensions, commands, settings, output, compact: platform.mobile });
 
     const shell: Shell = platform.mobile
-        ? new MobileShell({ editors, explorer, search, outline, extensions: extensionsPanel, output: outputView, statusbar: statusbar.element })
+        ? new MobileShell({
+              editors,
+              commands,
+              explorer,
+              search,
+              outline,
+              extensions: extensionsPanel,
+              output: outputView,
+              statusbar: statusbar.element,
+              fileIcon: (path, languageId) => icons.fileIcon(path, languageId),
+              workspaceRoot: () => workspace.root,
+          })
         : new DesktopShell({ editors, settings, workspace, commands, explorer, search, outline, extensions: extensionsPanel, terminal, output: outputView, reportError });
 
-    const openFiles = new OpenFilesTracker({ settings, workspace, documents, editors });
+    const openFiles = new OpenFilesTracker({ settings, workspace, documents, editors, focusRestoredFile: !platform.mobile });
     // Switching folders closes the current files (asking about unsaved ones) and reopens the new folder's.
     const openFolder = async (path: string, reportFailure = true): Promise<void> => {
         if (workspace.root === path) {
@@ -351,6 +364,9 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         workbench.append(resizeHandles(backend.window, (error) => reportError("The window could not be resized.", error)));
     }
     root.replaceChildren(workbench);
+    if (platform.native && platform.mobile) {
+        bindAndroidBackButton(backStack, (error) => reportError("The back button could not be set up.", error));
+    }
 
     // The welcome page takes the editor area's place, so the side bar and panel stay reachable.
     const showWorkspace = (): void => {

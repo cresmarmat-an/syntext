@@ -9,6 +9,27 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+### Changed
+
+- New phone layout. A bottom bar with labels (Files, Search, Tabs, Commands, More) is always
+  in reach, and each opens as a sheet above it. Tabs lists the open files with a close button
+  on each; More holds Go to Line, Outline, Save All, Open Folder, Settings and the rest. The
+  title bar shows the open folder and file in a box that opens Go to File. In landscape the bar
+  becomes a rail on the left and sheets open beside it.
+- Tabs, close buttons, file rows and the coding key row are finger sized on phones. Swipe a
+  sheet down by its top to close it.
+
+### Fixed
+
+- Android: Back closes the open sheet, menu, dialog, command palette or Settings page instead
+  of closing the app.
+- Phones: the bottom bar no longer disappears for good after tapping into the editor. While the
+  keyboard is up the coding keys take its place, and a Hide Keyboard key brings it back.
+- Phones: the keyboard no longer covers the bottom of the editor and the coding keys; the
+  layout shrinks to the part of the screen left visible and keeps the cursor in view.
+- Phones: reopening the last files at launch no longer focuses the editor, so the keyboard
+  does not pop up over them.
+
 ## [0.1.5] - 2026-12-15
 
 ### Added
@@ -225,7 +246,8 @@ First release.
 - Installers for Windows (`.exe`), Linux (`.deb` and AppImage) and Android (`.apk`), with a
   `SHA256SUMS` file.
 
-[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/cresmarmat-an/syntext/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/cresmarmat-an/syntext/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/cresmarmat-an/syntext/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/cresmarmat-an/syntext/compare/v0.1.1...v0.1.2

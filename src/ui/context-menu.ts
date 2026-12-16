@@ -1,3 +1,4 @@
+import { backStack } from "./back-stack";
 import { h } from "./dom";
 import { icon, type IconName } from "./icons";
 
@@ -233,9 +234,11 @@ export function showContextMenu(items: readonly MenuItem[], x: number, y: number
         window.removeEventListener("resize", dismiss);
         document.removeEventListener("scroll", dismiss, true);
         root.remove();
+        back.dispose();
         onClose?.();
     };
     const handle = { close };
+    const back = backStack.push(close);
     const root = new MenuLevel(items, close, null);
     openMenu = handle;
     root.place(x, y, null);

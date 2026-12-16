@@ -23,7 +23,7 @@ export interface TitlebarDependencies {
     editors: EditorArea;
     window: WindowControls;
     updates: UpdateNotice;
-    // Phones get a smaller bar: quick actions and the file name, with views in the bottom bar.
+    // Phones get a smaller bar: the open file in a Go to File box and Settings; views are in the bottom bar.
     mobile: boolean;
     // Touch screens have no hover, so a long press shows the button's name through this instead.
     showHint: ((text: string) => void) | null;
@@ -63,8 +63,7 @@ export class Titlebar {
         }
 
         if (deps.mobile) {
-            left.append(this.action("commandPalette", "Command Palette", "workbench.commandPalette"), this.action("folderOpen", "Open Folder", "file.openFolder"), this.action("fileSearch", "Go to File", "workbench.quickOpen"));
-            center.append(this.breadcrumb);
+            center.append(this.locationButton());
             right.append(this.updateButton, this.action("settings", "Settings", "preferences.openSettings"));
         } else {
             const menuButton = iconButton({ icon: icon("menu"), label: "Application Menu", onClick: () => this.openAppMenu(menuButton) });
@@ -137,6 +136,14 @@ export class Titlebar {
     // The middle of the bar: the open folder's name, and a click away from any file in it.
     private commandCenter(): HTMLElement {
         const button = h("button", { className: "command-center", attrs: { type: "button" } }, icon("search", "icon command-center-icon"), this.commandCenterLabel);
+        button.addEventListener("click", () => this.deps.commands.execute("workbench.quickOpen"));
+        this.actions.push({ button, label: "Go to File", command: "workbench.quickOpen" });
+        return button;
+    }
+
+    // Phones: where you are (folder and file) in a search box that opens Go to File.
+    private locationButton(): HTMLElement {
+        const button = h("button", { className: "command-center mobile-location", attrs: { type: "button" } }, icon("search", "icon command-center-icon"), this.breadcrumb);
         button.addEventListener("click", () => this.deps.commands.execute("workbench.quickOpen"));
         this.actions.push({ button, label: "Go to File", command: "workbench.quickOpen" });
         return button;
