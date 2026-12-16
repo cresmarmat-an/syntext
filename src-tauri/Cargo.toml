@@ -1,6 +1,6 @@
 [package]
 name = "syntext"
-version = "0.1.6"
+version = "0.1.7"
 description = "Syntext: a lightweight text editor for desktop and Android."
 repository = "https://github.com/cresmarmat-an/syntext"
 license = "Apache-2.0"

@@ -6,10 +6,12 @@ import { wheelDeltaPixels } from "../core/wheel";
 import { copyText } from "../ui/clipboard";
 import { showContextMenu, type MenuItem } from "../ui/context-menu";
 import { icon } from "../ui/icons";
-import { h } from "../ui/dom";
+import { h, iconButton } from "../ui/dom";
 import { currentAppDrag, endAppDrag, startAppDrag, type AppDrag } from "../ui/drag-state";
 import { logoMark } from "../ui/logo";
 import { onContextMenu } from "../ui/long-press";
+import { previewKindFor } from "../preview/preview-kinds";
+import { PreviewPane, type PreviewLayout } from "../preview/preview-pane";
 import { createViewer, type FileViewer, type ZoomStep } from "../viewers/viewer";
 import type { ViewerKind } from "../viewers/viewer-kinds";
 import type { DocumentManager } from "../workspace/document-manager";
@@ -31,7 +33,16 @@ export interface EditorGroupHost {
     createStartActions(): { element: HTMLElement; dispose(): void } | null;
     // The open folder, so the path above the editor starts there.
     workspaceRoot(): string | null;
+    // A file's text for a preview: the unsaved text of an open editor, else the file on disk.
+    readText(path: string): Promise<string>;
+    // Opens a file that a preview links to.
+    openFile(path: string): void;
 }
+
+export type PreviewToggleResult = "opened" | "closed" | "unsupported";
+
+// Narrower groups open a preview in place of the editor rather than beside it.
+const SIDE_BY_SIDE_MIN_WIDTH = 720;
 
 export interface OpenOptions {
     // Selection to apply once the file is shown, as document offsets.
@@ -61,6 +72,9 @@ class TextTab implements DocumentReplica {
     */
     scroll: StateEffect<unknown> | null = null;
     languageRequest = 0;
+    // The rendered preview of this file, kept while the tab is in the background.
+    preview: PreviewPane | null = null;
+    previewLayout: PreviewLayout = "side";
     readonly element: HTMLElement;
     // Run when the tab closes: detach from the session and stop listening to it.
     readonly cleanups: Array<() => void> = [];
@@ -127,6 +141,8 @@ export class EditorGroup {
     // Buttons at the end of the tab strip; the layout puts split, maximize and close here.
     readonly toolbar = h("div", { className: "editor-group-actions" });
     private readonly viewerHost = h("div", { className: "viewer-host" });
+    private readonly previewHost = h("div", { className: "preview-host" });
+    private readonly previewButton: HTMLButtonElement;
     private readonly breadcrumbs = h("div", { className: "editor-breadcrumbs", attrs: { "aria-label": "File path" } });
     private readonly tabStrip: HTMLElement;
     private readonly emptyState: HTMLElement;
@@ -144,6 +160,8 @@ export class EditorGroup {
     readonly onDidBecomeEmpty = new Emitter<void>();
     // A tab or file was dropped on this group's tab strip.
     readonly onDidRequestDrop = new Emitter<TabDrop>();
+    // A tab was closed; carries its file path, so the file can be reopened.
+    readonly onDidCloseTab = new Emitter<string>();
 
     constructor(private readonly host: EditorGroupHost) {
         this.tabStrip = h("div", { className: "editor-tabs", attrs: { role: "tablist" } });
@@ -174,14 +192,18 @@ export class EditorGroup {
             this.startActions?.element ?? h("div", { className: "editor-empty-text", text: "Open a file from the Explorer or Go to File" }),
         );
         const viewHost = h("div", { className: "editor-host" });
-        const header = h("div", { className: "editor-group-header" }, this.tabStrip, this.toolbar);
-        this.element = h("section", { className: "editor-group" }, header, this.breadcrumbs, viewHost, this.viewerHost, this.emptyState);
+        this.previewButton = iconButton({ icon: icon("preview"), label: "Toggle Preview (Ctrl+Shift+V)", onClick: () => this.togglePreview() });
+        this.previewButton.classList.add("editor-preview-toggle");
+        const header = h("div", { className: "editor-group-header" }, this.tabStrip, this.previewButton, this.toolbar);
+        const body = h("div", { className: "editor-body" }, viewHost, this.previewHost);
+        this.element = h("section", { className: "editor-group" }, header, this.breadcrumbs, body, this.viewerHost, this.emptyState);
         this.view = new EditorView({
             parent: viewHost,
             state: EditorState.create({ doc: "" }),
             dispatchTransactions: (transactions, view) => this.handleTransactions(transactions, view),
         });
         this.view.contentDOM.addEventListener("focus", () => this.onDidFocus.emit());
+        this.view.scrollDOM.addEventListener("scroll", () => this.syncPreviewScroll(), { passive: true });
         this.element.addEventListener("mousedown", () => this.onDidFocus.emit(), { capture: true });
         this.render();
     }
@@ -300,6 +322,22 @@ export class EditorGroup {
         return true;
     }
 
+    /*
+        Opens or closes the rendered preview of the visible text file. Wide groups show it beside
+        the text; narrow groups and phones show it in place of the text.
+    */
+    togglePreview(): PreviewToggleResult {
+        const tab = this.active;
+        if (tab?.type !== "text") {
+            return "unsupported";
+        }
+        if (tab.preview !== null) {
+            this.closePreview(tab);
+            return "closed";
+        }
+        return this.openPreview(tab) ? "opened" : "unsupported";
+    }
+
     reveal(anchor: number, head: number = anchor): void {
         const length = this.view.state.doc.length;
         const selection = EditorSelection.single(Math.min(anchor, length), Math.min(head, length));
@@ -391,6 +429,106 @@ export class EditorGroup {
         }
     }
 
+    private openPreview(tab: TextTab): boolean {
+        const kind = previewKindFor(tab.path, tab.session.languageId);
+        if (kind === null) {
+            return false;
+        }
+        tab.previewLayout = this.canShowBeside() ? "side" : "only";
+        tab.preview = new PreviewPane({
+            kind,
+            host: {
+                readBytes: (path) => this.host.readBytes(path),
+                readText: (path) => this.host.readText(path),
+                workspaceRoot: () => this.host.workspaceRoot(),
+                openFile: (path) => this.host.openFile(path),
+            },
+            path: () => tab.path,
+            languageId: () => tab.session.languageId,
+            reveal: (line, column) => this.revealFromPreview(tab, line, column),
+            toggleLayout: () => {
+                tab.previewLayout = tab.previewLayout === "side" ? "only" : "side";
+                this.render();
+            },
+            close: () => {
+                this.closePreview(tab);
+                this.focus();
+            },
+        });
+        tab.preview.update(tab.session.doc);
+        this.render();
+        if (tab.previewLayout === "side") {
+            requestAnimationFrame(() => this.syncPreviewScroll());
+        }
+        return true;
+    }
+
+    private closePreview(tab: TextTab): void {
+        tab.preview?.dispose();
+        tab.preview = null;
+        this.render();
+    }
+
+    // Rebuilds or closes a preview after the file was renamed or its language changed.
+    private syncPreviewKind(tab: TextTab): void {
+        if (tab.preview === null) {
+            return;
+        }
+        const kind = previewKindFor(tab.path, tab.session.languageId);
+        if (kind === tab.preview.kind) {
+            return;
+        }
+        const layout = tab.previewLayout;
+        tab.preview.dispose();
+        tab.preview = null;
+        if (kind !== null && this.openPreview(tab)) {
+            tab.previewLayout = this.canShowBeside() ? layout : "only";
+        }
+        this.render();
+    }
+
+    // Moves the cursor to a place the preview points at, such as the line of a data mistake.
+    private revealFromPreview(tab: TextTab, line: number, column: number): void {
+        if (this.active !== tab) {
+            return;
+        }
+        if (tab.previewLayout === "only") {
+            if (this.canShowBeside()) {
+                tab.previewLayout = "side";
+                this.render();
+            } else {
+                this.closePreview(tab);
+            }
+        }
+        const doc = this.view.state.doc;
+        const target = doc.line(Math.min(Math.max(line, 1), doc.lines));
+        this.reveal(target.from + Math.min(Math.max(column - 1, 0), target.length));
+        this.view.focus();
+    }
+
+    // Phones have no room for text and preview side by side.
+    private canShowBeside(): boolean {
+        return this.element.closest(".workbench.mobile") === null && this.element.clientWidth >= SIDE_BY_SIDE_MIN_WIDTH;
+    }
+
+    // Keeps a side-by-side preview at the part of the file the editor shows.
+    private syncPreviewScroll(): void {
+        const tab = this.active;
+        if (tab?.type !== "text" || tab.preview === null || tab.previewLayout !== "side") {
+            return;
+        }
+        const scroller = this.view.scrollDOM;
+        if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) {
+            tab.preview.scrollToLine(Number.POSITIVE_INFINITY);
+            return;
+        }
+        const top = scroller.scrollTop - this.view.documentPadding.top;
+        const block = this.view.lineBlockAtHeight(Math.max(top, 0));
+        const firstLine = this.view.state.doc.lineAt(block.from).number - 1;
+        const within = block.height > 0 ? Math.min(Math.max((top - block.top) / block.height, 0), 1) : 0;
+        tab.preview.scrollToLine(firstLine + within);
+    }
+
     private textTabs(): TextTab[] {
         return this.tabs.filter((tab): tab is TextTab => tab.type === "text");
     }
@@ -428,8 +566,14 @@ export class EditorGroup {
         const tab = new TextTab(session, state, this);
         this.wireTab(tab);
         const dirtyListener = session.onDidChangeDirty.on(() => this.render());
-        const languageListener = session.onDidChangeLanguage.on(() => this.loadLanguage(tab));
-        const pathListener = session.onDidChangePath.on(() => this.render());
+        const languageListener = session.onDidChangeLanguage.on(() => {
+            this.loadLanguage(tab);
+            this.syncPreviewKind(tab);
+        });
+        const pathListener = session.onDidChangePath.on(() => {
+            this.syncPreviewKind(tab);
+            this.render();
+        });
         tab.cleanups.push(
             () => dirtyListener.dispose(),
             () => languageListener.dispose(),
@@ -541,6 +685,7 @@ export class EditorGroup {
         if (state !== null) {
             this.view.setState(state);
         }
+        tab.preview?.update(tab.session.doc);
         const scroll = tab.scroll;
         tab.scroll = null;
         // Restored on the next frame, once the switched-in text has been drawn.
@@ -553,6 +698,7 @@ export class EditorGroup {
             } else {
                 this.view.scrollDOM.scrollTo(0, 0);
             }
+            this.syncPreviewScroll();
         });
         this.render();
         this.onDidChangeActive.emit(tab.session);
@@ -599,6 +745,7 @@ export class EditorGroup {
         }
         this.tabs.splice(index, 1);
         this.releaseTab(tab);
+        this.onDidCloseTab.emit(tab.path);
         if (tab === this.active) {
             this.deactivateCurrent();
             const next = this.tabs[Math.min(index, this.tabs.length - 1)];
@@ -640,6 +787,8 @@ export class EditorGroup {
             cleanup();
         }
         if (tab.type === "text") {
+            tab.preview?.dispose();
+            tab.preview = null;
             this.host.documents.release(tab.session);
         } else {
             tab.closed = true;
@@ -658,6 +807,9 @@ export class EditorGroup {
             if (transaction.docChanged && transaction.annotation(peerEdit) !== true) {
                 tab.session.recordEdit(tab, transaction);
             }
+        }
+        if (tab.preview !== null && transactions.some((transaction) => transaction.docChanged)) {
+            tab.preview.update(view.state.doc);
         }
         if (transactions.some((transaction) => transaction.docChanged || transaction.selection !== undefined)) {
             this.onDidChangeView.emit(view);
@@ -710,6 +862,7 @@ export class EditorGroup {
     private render(): void {
         this.element.classList.toggle("is-empty", this.tabs.length === 0);
         this.element.classList.toggle("showing-viewer", this.active?.type === "viewer");
+        this.renderPreview();
         const nameCounts = new Map<string, number>();
         for (const tab of this.tabs) {
             const name = basename(tab.path);
@@ -721,6 +874,25 @@ export class EditorGroup {
         this.tabStrip.replaceChildren(...this.tabs.map((tab) => tab.element));
         this.active?.element.scrollIntoView({ block: "nearest", inline: "nearest" });
         this.renderBreadcrumbs();
+    }
+
+    // Shows the active tab's preview, and the header button only for files that have one.
+    private renderPreview(): void {
+        const tab = this.active?.type === "text" ? this.active : null;
+        const preview = tab?.preview ?? null;
+        const layout = tab?.previewLayout ?? "side";
+        this.element.classList.toggle("previewing-side", preview !== null && layout === "side");
+        this.element.classList.toggle("previewing-only", preview !== null && layout === "only");
+        // Moving a page preview's frame in the page reloads it, so it is only moved when it changes.
+        if (preview === null) {
+            this.previewHost.replaceChildren();
+        } else if (this.previewHost.firstElementChild !== preview.element) {
+            this.previewHost.replaceChildren(preview.element);
+        }
+        preview?.setLayout(layout, this.element.closest(".workbench.mobile") === null);
+        this.previewButton.hidden = tab === null || previewKindFor(tab.path, tab.session.languageId) === null;
+        this.previewButton.classList.toggle("active", preview !== null);
+        this.previewButton.setAttribute("aria-pressed", String(preview !== null));
     }
 
     // The active file's path inside the open folder, one segment per folder.

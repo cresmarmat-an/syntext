@@ -136,8 +136,13 @@ export class Statusbar {
         const state = view.state;
         const main = state.selection.main;
         const line = state.doc.lineAt(main.head);
-        const selected = main.to - main.from;
-        const selection = selected > 0 ? ` (${selected} selected)` : "";
+        const ranges = state.selection.ranges;
+        const selected = ranges.reduce((total, range) => total + range.to - range.from, 0);
+        // With several cursors the count covers all of them, so it says how many there are.
+        const cursors = ranges.length > 1 ? `${ranges.length} selections` : "";
+        const characters = selected > 0 ? `${selected} selected` : "";
+        const detail = [cursors, characters].filter((part) => part.length > 0).join(", ");
+        const selection = detail.length > 0 ? ` (${detail})` : "";
         this.position.textContent = `Ln ${line.number}, Col ${main.head - line.from + 1}${selection}`;
         this.lines.textContent = `${state.doc.lines} lines`;
     }

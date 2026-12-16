@@ -29,6 +29,8 @@ export interface ActiveEditor {
 }
 
 const MAX_HISTORY = 50;
+// Closed files remembered for Reopen Closed Editor.
+const MAX_CLOSED = 20;
 
 /*
     All editor groups and which one has focus. Layout code (desktop dock or phone shell) only
@@ -39,6 +41,7 @@ export class EditorArea {
     private focused: EditorGroup | null = null;
     private readonly backStack: EditorLocation[] = [];
     private readonly forwardStack: EditorLocation[] = [];
+    private readonly closedPaths: string[] = [];
 
     readonly onDidCreateGroup = new Emitter<GroupCreation>();
     readonly onDidRemoveGroup = new Emitter<EditorGroup>();
@@ -88,6 +91,7 @@ export class EditorArea {
             }
         });
         group.onDidChangeTabs.on(() => this.onDidChangeTabs.emit());
+        group.onDidCloseTab.on((path) => this.rememberClosed(path));
         group.onDidChangeView.on((view) => {
             if (this.focused === group) {
                 this.onDidChangeActiveView.emit(view);
@@ -126,6 +130,37 @@ export class EditorArea {
             group.open(session, { ...options, focus: options.focus ?? true });
         }
         this.setFocused(group);
+    }
+
+    /*
+        Opens the most recently closed file that is not open now. Skips files that can no longer
+        be opened, such as deleted ones. False when there is nothing left to reopen.
+    */
+    async reopenClosedEditor(): Promise<boolean> {
+        const open = new Set(this.groups.flatMap((group) => group.paths));
+        for (let path = this.closedPaths.pop(); path !== undefined; path = this.closedPaths.pop()) {
+            if (open.has(path)) {
+                continue;
+            }
+            try {
+                await this.openFile(path);
+                return true;
+            } catch {
+                // Gone or unreadable since it was closed; try the one closed before it.
+            }
+        }
+        return false;
+    }
+
+    private rememberClosed(path: string): void {
+        const existing = this.closedPaths.lastIndexOf(path);
+        if (existing >= 0) {
+            this.closedPaths.splice(existing, 1);
+        }
+        this.closedPaths.push(path);
+        if (this.closedPaths.length > MAX_CLOSED) {
+            this.closedPaths.shift();
+        }
     }
 
     // Opens the active file in a new group beside the current one.

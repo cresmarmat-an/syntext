@@ -222,11 +222,6 @@
     display: flex;
 }
 
-.editor-group.is-empty .editor-host,
-.editor-group.showing-viewer .editor-host {
-    display: none;
-}
-
 .editor-empty {
     display: none;
     flex: 1;

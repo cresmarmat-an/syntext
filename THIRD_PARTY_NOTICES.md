@@ -17,7 +17,8 @@ source for Rust crates).
 | tm-grammars (grammar collection; see the grammars below) | MIT |
 | pdfjs-dist (PDF viewer; see the PDF viewer files below) | Apache-2.0 |
 | mammoth (Word viewer), with jszip (MIT or GPL-3.0-or-later, used under MIT), @xmldom/xmldom (MIT), lop (BSD-2-Clause), pako (MIT and Zlib) | BSD-2-Clause |
-| dompurify (cleans the Word viewer's HTML) | MPL-2.0 or Apache-2.0, used under Apache-2.0 |
+| dompurify (cleans the Word viewer's HTML and the Markdown preview) | MPL-2.0 or Apache-2.0, used under Apache-2.0 |
+| marked (Markdown preview) | MIT |
 
 `npm ls --omit=dev --all` lists every package these pull in.
 

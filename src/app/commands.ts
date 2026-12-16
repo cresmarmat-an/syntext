@@ -6,6 +6,16 @@ import { basename, dirname, isSameOrInside, joinPath, validateEntryName } from "
 import type { EditorArea } from "../editor/editor-area";
 import { findDefinition, type DefinitionSources } from "../editor/definition-finder";
 import { openLocation } from "../editor/navigation";
+import {
+    formatJsonDocument,
+    joinSelectedLines,
+    removeDuplicateLines,
+    rewriteLines,
+    rewriteSelections,
+    sortLines,
+    toTitleCase,
+    trimTrailingWhitespace,
+} from "../editor/text-transforms";
 import type { ExtensionService } from "../extensions/extension-service";
 import type { ExtensionHost } from "../extensions/host/extension-host";
 import type { Shell } from "../shell/shell";
@@ -61,6 +71,7 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "file.closeFolder", title: "Close Folder", category: "File", isEnabled: () => context.workspace.root !== null, run: () => context.closeFolder() },
         { id: "file.openDefaultFolder", title: "Open Syntext Folder", category: "File", run: () => openDefaultFolder(context) },
         { id: "editor.close", title: "Close Editor", category: "View", keybinding: "mod+w", run: () => editors.closeActiveEditor() },
+        { id: "editor.reopenClosed", title: "Reopen Closed Editor", category: "View", keybinding: "mod+shift+t", run: () => reopenClosedEditor(context) },
         { id: "editor.closeAll", title: "Close All Editors", category: "View", run: () => editors.closeAllEditors() },
         { id: "editor.closeOthers", title: "Close Other Editors", category: "View", run: () => editors.closeOtherEditors() },
         { id: "editor.closeSaved", title: "Close Saved Editors", category: "View", run: () => editors.closeSavedEditors() },
@@ -68,6 +79,15 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "edit.undo", title: "Undo", category: "Edit", run: () => runOnEditor(context, undo) },
         { id: "edit.redo", title: "Redo", category: "Edit", run: () => runOnEditor(context, redo) },
         { id: "edit.find", title: "Find and Replace in File", category: "Edit", run: () => runOnEditor(context, openSearchPanel) },
+        { id: "edit.sortLinesAscending", title: "Sort Lines Ascending", category: "Edit", run: () => runOnEditor(context, (view) => rewriteLines(view, (lines) => sortLines(lines))) },
+        { id: "edit.sortLinesDescending", title: "Sort Lines Descending", category: "Edit", run: () => runOnEditor(context, (view) => rewriteLines(view, (lines) => sortLines(lines, true))) },
+        { id: "edit.deleteDuplicateLines", title: "Delete Duplicate Lines", category: "Edit", run: () => runOnEditor(context, (view) => rewriteLines(view, removeDuplicateLines)) },
+        { id: "edit.trimTrailingWhitespace", title: "Trim Trailing Whitespace", category: "Edit", run: () => runOnEditor(context, (view) => rewriteLines(view, trimTrailingWhitespace)) },
+        { id: "edit.joinLines", title: "Join Lines", category: "Edit", keybinding: "mod+shift+j", run: () => runOnEditor(context, joinSelectedLines) },
+        { id: "edit.upperCase", title: "Transform to Uppercase", category: "Edit", run: () => runOnEditor(context, (view) => rewriteSelections(view, (text) => text.toUpperCase())) },
+        { id: "edit.lowerCase", title: "Transform to Lowercase", category: "Edit", run: () => runOnEditor(context, (view) => rewriteSelections(view, (text) => text.toLowerCase())) },
+        { id: "edit.titleCase", title: "Transform to Title Case", category: "Edit", run: () => runOnEditor(context, (view) => rewriteSelections(view, toTitleCase)) },
+        { id: "edit.formatJson", title: "Format JSON", category: "Edit", keybinding: "shift+alt+f", run: () => formatJson(context) },
         { id: "editor.next", title: "Show Next Editor", category: "View", keybinding: "ctrl+tab", run: () => editors.showRelativeEditor(1) },
         { id: "editor.previous", title: "Show Previous Editor", category: "View", keybinding: "ctrl+shift+tab", run: () => editors.showRelativeEditor(-1) },
         { id: "editor.nextAlternate", title: "Show Next Editor", category: "View", keybinding: "mod+pagedown", hidden: true, run: () => editors.showRelativeEditor(1) },
@@ -79,6 +99,7 @@ export function registerBuiltinCommands(context: CommandContext): void {
         { id: "view.toggleFiles", title: "Toggle Side Bar", category: "View", keybinding: "mod+b", run: () => shell.toggleSideBar() },
         { id: "view.toggleExtensions", title: "Show Extensions", category: "View", keybinding: "mod+shift+x", run: () => shell.toggleSideView("extensions") },
         { id: "view.showOutput", title: "Show Output", category: "View", keybinding: "mod+shift+u", run: () => shell.showPanelView("output", true) },
+        { id: "view.togglePreview", title: "Toggle Preview", category: "View", keybinding: "mod+shift+v", run: () => togglePreview(context) },
         { id: "editor.toggleWordWrap", title: "Toggle Word Wrap", category: "View", keybinding: "alt+z", run: () => context.settings.set("wordWrap", !context.settings.get("wordWrap")) },
         { id: "view.zoomIn", title: "Increase Editor Font Size", category: "View", keybinding: "mod+=", run: () => zoom(context, 1) },
         // Ctrl++ for keyboards where plus needs Shift, and for the number pad's plus key.
@@ -270,6 +291,41 @@ function runOnEditor(context: CommandContext, command: (view: EditorView) => boo
     }
     command(view);
     view.focus();
+}
+
+async function reopenClosedEditor(context: CommandContext): Promise<void> {
+    if (!(await context.editors.reopenClosedEditor())) {
+        context.notify("There is no closed file to reopen.", "info");
+    }
+}
+
+// Lays out the active JSON file. Says why when the file is not JSON or has a mistake.
+function formatJson(context: CommandContext): void {
+    const active = context.editors.activeEditor;
+    if (active === null) {
+        return;
+    }
+    const { languageId } = active.session;
+    if (languageId !== "json" && languageId !== "jsonc") {
+        context.notify("Format JSON works on JSON files.", "info");
+        return;
+    }
+    if (!formatJsonDocument(active.group.view)) {
+        context.notify(languageId === "jsonc" ? "This file could not be formatted. Comments and trailing commas are kept only by hand." : "This file could not be formatted because it is not valid JSON. The preview shows where the mistake is.", "warning");
+    }
+    active.group.view.focus();
+}
+
+// Opens or closes the rendered preview of the active file, saying so when its kind has none.
+function togglePreview(context: CommandContext): void {
+    const group = context.editors.activeGroup;
+    if (group === null || group.activePath === null) {
+        context.notify("Open a Markdown, HTML, SVG, CSV, TSV or JSON file to see its preview.", "info");
+        return;
+    }
+    if (group.togglePreview() === "unsupported") {
+        context.notify("There is no preview for this kind of file. Previews show Markdown, HTML, SVG, CSV, TSV and JSON.", "info");
+    }
 }
 
 // Zooms the picture or document in the active viewer tab, otherwise changes the editor font size.

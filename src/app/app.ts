@@ -164,6 +164,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
     });
 }
 
+function isTerminalClipboardKey(event: KeyboardEvent): boolean {
+    const inTerminal = event.target instanceof Element && event.target.closest(".xterm") !== null;
+    return inTerminal && event.ctrlKey && event.shiftKey && !event.altKey && (event.code === "KeyC" || event.code === "KeyV");
+}
+
 interface Workbench {
     // Opens the most recent folder and its files, or stays on the welcome screen if it is gone.
     reopenLastFolder(): Promise<void>;
@@ -185,6 +190,8 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         readBytes: (path) => workspace.readBytes(path),
         reportError,
         workspaceRoot: () => workspace.root,
+        readText: async (path) => documents.get(path)?.doc.toString() ?? new TextDecoder().decode(await workspace.readBytes(path)),
+        openFile: (path) => void editors.openFile(path).catch((error: unknown) => reportError(`Could not open ${path}.`, error)),
         // Phones have no keyboard shortcuts to teach, so their empty editor keeps the plain hint.
         createStartActions: () => (platform.mobile ? null : new StartActions(commands)),
     };
@@ -382,8 +389,14 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         if (event.defaultPrevented || event.isComposing) {
             return;
         }
-        if (commands.handleKey(event)) {
+        // Ctrl+Shift+C and Ctrl+Shift+V copy and paste in a terminal, so they stay with it.
+        if (isTerminalClipboardKey(event)) {
+            return;
+        }
+        const id = commands.commandForKey(event);
+        if (id !== null) {
             event.preventDefault();
+            commands.execute(id);
         }
     });
 

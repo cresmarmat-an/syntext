@@ -9,6 +9,35 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-16
+
+### Added
+
+- Live preview for Markdown, HTML, SVG, CSV, TSV and JSON files. Open it with the eye button
+  in the tab bar, Toggle Preview in the command palette, or Ctrl+Shift+V. It updates as you
+  type and shows beside the text on wide windows, or in its place on phones and narrow
+  splits. The preview follows the part of the file the editor shows.
+- Markdown preview: headings, tables, task lists, code blocks and pictures stored next to the
+  file. Links to other files open them; links to headings jump there. Pictures from the web
+  are not loaded and show their description instead.
+- HTML preview: the page with its local stylesheets and pictures. Scripts never run, and
+  nothing is loaded from the web.
+- JSON preview: a tree you can fold. A mistake in the file shows its line and column, with a
+  button that moves the cursor there. JSON with comments is read as such.
+- CSV and TSV preview: a table with the first row as the header and numbered rows.
+- Reopen Closed Editor (Ctrl+Shift+T).
+- Sort Lines Ascending and Descending, Delete Duplicate Lines, Trim Trailing Whitespace, Join
+  Lines (Ctrl+Shift+J), and Transform to Uppercase, Lowercase and Title Case. Line commands
+  work on the selected lines, or on the whole file when nothing is selected.
+- Format JSON (Shift+Alt+F), using the editor's indentation.
+- The status bar counts selected characters across every cursor and says how many cursors
+  there are.
+
+### Changed
+
+- The app icon, Windows icon, Linux icons and Android launcher icon no longer have a white
+  outline around the mark.
+
 ## [0.1.6] - 2026-12-16
 
 ### Changed

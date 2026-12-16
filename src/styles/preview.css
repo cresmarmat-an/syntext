@@ -1,0 +1,375 @@
+/*
+    Live previews: a rendered view of the text beside the editor, or in its place on narrow
+    groups and phones. The editor body holds the CodeMirror host and the preview host.
+*/
+.editor-body {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.editor-group.is-empty .editor-body,
+.editor-group.showing-viewer .editor-body {
+    display: none;
+}
+
+.preview-host {
+    display: none;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--border-soft);
+}
+
+.editor-group.previewing-side .preview-host,
+.editor-group.previewing-only .preview-host {
+    display: flex;
+}
+
+.editor-group.previewing-only .preview-host {
+    border-left: none;
+}
+
+.editor-group.previewing-only .editor-host {
+    display: none;
+}
+
+.editor-preview-toggle {
+    flex: none;
+    align-self: center;
+    width: 26px;
+    height: 26px;
+    margin-left: 4px;
+    color: var(--text-2);
+}
+
+.editor-preview-toggle:hover,
+.editor-preview-toggle.active {
+    color: var(--text-0);
+}
+
+.editor-preview-toggle.active {
+    background: var(--active);
+}
+
+.preview-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    background: var(--editor-bg);
+    contain: layout paint;
+}
+
+.preview-scroll {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+}
+
+.preview-error {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--bg-2);
+    color: var(--warning);
+    font-size: var(--font-size-small);
+}
+
+.preview-error[hidden] {
+    display: none;
+}
+
+.preview-pane .link-button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.preview-pane .link-button:hover {
+    text-decoration: underline;
+}
+
+/* Markdown: readable prose in the editor's colors. */
+.preview-markdown {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 20px 28px 48px;
+    color: var(--editor-fg);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+}
+
+.preview-markdown > .md-block > :first-child {
+    margin-top: 0;
+}
+
+.preview-markdown h1,
+.preview-markdown h2,
+.preview-markdown h3,
+.preview-markdown h4,
+.preview-markdown h5,
+.preview-markdown h6 {
+    margin: 1.4em 0 0.6em;
+    color: var(--text-0);
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.preview-markdown h1,
+.preview-markdown h2 {
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid var(--border);
+}
+
+.preview-markdown h1 {
+    font-size: 1.9em;
+}
+
+.preview-markdown h2 {
+    font-size: 1.45em;
+}
+
+.preview-markdown h3 {
+    font-size: 1.2em;
+}
+
+.preview-markdown p,
+.preview-markdown ul,
+.preview-markdown ol,
+.preview-markdown blockquote,
+.preview-markdown pre,
+.preview-markdown table {
+    margin: 0 0 1em;
+}
+
+.preview-markdown ul,
+.preview-markdown ol {
+    padding-left: 2em;
+}
+
+.preview-markdown li + li {
+    margin-top: 0.25em;
+}
+
+.preview-markdown li > input[type="checkbox"] {
+    margin: 0 0.4em 0 -1.4em;
+    vertical-align: middle;
+}
+
+.preview-markdown a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.preview-markdown a:hover {
+    text-decoration: underline;
+}
+
+.preview-markdown blockquote {
+    padding: 0 1em;
+    border-left: 3px solid var(--border-strong);
+    color: var(--text-1);
+}
+
+.preview-markdown code {
+    padding: 0.15em 0.35em;
+    border-radius: var(--radius-small);
+    background: var(--bg-3);
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+}
+
+.preview-markdown pre {
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: var(--bg-2);
+    overflow-x: auto;
+    line-height: 1.45;
+}
+
+.preview-markdown pre code {
+    padding: 0;
+    background: none;
+    font-size: 0.86em;
+}
+
+.preview-markdown hr {
+    height: 1px;
+    margin: 1.6em 0;
+    border: none;
+    background: var(--border);
+}
+
+.preview-markdown img {
+    max-width: 100%;
+}
+
+.preview-markdown table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+}
+
+.preview-markdown th,
+.preview-markdown td {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+}
+
+.preview-markdown th {
+    background: var(--bg-2);
+    font-weight: 600;
+}
+
+.preview-missing-image {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-small);
+    color: var(--text-2);
+    font-size: var(--font-size-small);
+}
+
+/* HTML pages draw on white like a browser tab; their own styles can change that. */
+.preview-frame-host {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.preview-frame {
+    flex: 1;
+    width: 100%;
+    border: none;
+    background: #ffffff;
+}
+
+/* SVG pictures sit on a checkerboard so transparent parts show. */
+.preview-svg-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    padding: 24px;
+    box-sizing: border-box;
+    background-color: var(--bg-2);
+    background-image:
+        linear-gradient(45deg, var(--bg-3) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--bg-3) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--bg-3) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--bg-3) 75%);
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    background-size: 16px 16px;
+}
+
+.preview-svg-image {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* CSV and TSV tables. */
+.preview-table {
+    border-collapse: collapse;
+    color: var(--editor-fg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.preview-table th,
+.preview-table td {
+    max-width: 420px;
+    padding: 4px 10px;
+    border: 1px solid var(--border-soft);
+    overflow: hidden;
+    text-align: left;
+    white-space: pre;
+    text-overflow: ellipsis;
+}
+
+.preview-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg-2);
+    color: var(--text-0);
+    font-weight: 600;
+}
+
+.preview-table .preview-row-number {
+    position: sticky;
+    left: 0;
+    background: var(--bg-1);
+    color: var(--text-2);
+    font-weight: 400;
+    text-align: right;
+}
+
+.preview-table thead .preview-row-number {
+    z-index: 2;
+}
+
+/* JSON: a folding tree. */
+.preview-json {
+    padding: 12px 16px 32px;
+    color: var(--editor-fg);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+}
+
+.preview-json summary {
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.preview-json .json-row {
+    padding-left: 14px;
+    white-space: nowrap;
+}
+
+.json-children {
+    margin-left: 6px;
+    padding-left: 12px;
+    border-left: 1px solid var(--border-soft);
+}
+
+.json-key {
+    color: var(--text-0);
+}
+
+.json-colon,
+.json-brief {
+    color: var(--text-2);
+}
+
+.json-string {
+    color: var(--success);
+}
+
+.json-number {
+    color: var(--warning);
+}
+
+.json-literal {
+    color: var(--accent);
+}
+
+.json-more {
+    margin: 2px 0 2px 14px;
+    font-family: var(--font-ui);
+    font-size: var(--font-size-small);
+}
