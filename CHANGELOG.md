@@ -48,8 +48,8 @@ Unreleased as you go, and rename that heading to the new version before you push
 - Menus, tooltips and notifications use one elevation; the command palette, dialogs and
   Settings sit higher with a deeper shadow. Search boxes and text fields look recessed;
   buttons look raised.
-- The shown view in the activity bar is marked by a filled tile behind its icon, in place of
-  the accent line along its edge.
+- The shown view in the activity bar and the open tab in Settings are marked by a filled
+  tile, in place of the accent line along their edge.
 - The welcome card carries a thin line in the logo's colors along its top edge.
 - On phones the title bar and the bottom bars cast soft shadows on the editor, and the status
   line shares the bottom bar's surface.

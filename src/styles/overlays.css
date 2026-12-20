@@ -446,7 +446,7 @@
     gap: 9px;
     height: 32px;
     padding: 0 10px;
-    border: 0;
+    border: 1px solid transparent;
     border-radius: var(--radius-small);
     background: transparent;
     color: var(--text-1);
@@ -466,15 +466,23 @@
     color: var(--text-0);
 }
 
-/* The open tab; during a search no tab is open and every match shows. */
+/*
+    The open tab sits on a filled tile, like the shown view in the activity bar, with no accent
+    line. During a search no tab is open and every match shows.
+*/
 .settings-nav-item.active {
-    background: var(--accent-soft);
+    border: 1px solid var(--border-soft);
+    background: var(--bg-3);
     color: var(--text-0);
-    box-shadow: inset 2px 0 0 var(--accent);
+    box-shadow: var(--shadow-inset);
+}
+
+:root[data-theme="light"] .settings-nav-item.active {
+    border-color: var(--border);
 }
 
 .settings-nav-item.active .icon {
-    color: var(--accent);
+    color: var(--text-0);
 }
 
 .settings-content {
@@ -770,10 +778,6 @@
 
     .settings-nav-item {
         flex: none;
-    }
-
-    .settings-nav-item.active {
-        box-shadow: inset 0 -2px 0 var(--accent);
     }
 
     .settings-content {
