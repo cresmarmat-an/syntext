@@ -9,24 +9,6 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
-### Changed
-
-- The workbench has depth. The frame (title bar, activity bar, status bar), the side bar and
-  bottom panel, and the editor now sit on separate layers, from darkest to lightest in the
-  dark theme. Each lower layer shows a soft shadow where a higher one meets it, so the
-  editor reads as the top sheet.
-- The open file's tab rises out of the tab strip with a shadow on either side, and the find
-  bar floats over the text.
-- Menus, tooltips and notifications use one elevation; the command palette, dialogs and
-  Settings sit higher with a deeper shadow. Search boxes and text fields look recessed;
-  buttons look raised.
-- The shown view in the activity bar gets a soft accent wash next to its marker.
-- The welcome card carries a thin line in the logo's colors along its top edge.
-- On phones the title bar and the bottom bars cast soft shadows on the editor, and the status
-  line shares the bottom bar's surface.
-- The default dark and light editor backgrounds are a touch lighter, so the editor stands out
-  from the side bar.
-
 ## [0.1.7] - 2026-12-16
 
 ### Added
@@ -57,6 +39,21 @@ Unreleased as you go, and rename that heading to the new version before you push
   orange and red), so the mark stands out on dark and light backgrounds, with no white outline
   around it. This covers the app icon, the Windows icon and installer picture, the Linux
   icons, the Android launcher icon and the mark inside the app.
+- The workbench has depth. The frame (title bar, activity bar, status bar), the side bar and
+  bottom panel, and the editor now sit on separate layers, from darkest to lightest in the
+  dark theme. Each lower layer shows a soft shadow where a higher one meets it, so the
+  editor reads as the top sheet.
+- The open file's tab rises out of the tab strip with a shadow on either side, and the find
+  bar floats over the text.
+- Menus, tooltips and notifications use one elevation; the command palette, dialogs and
+  Settings sit higher with a deeper shadow. Search boxes and text fields look recessed;
+  buttons look raised.
+- The shown view in the activity bar gets a soft accent wash next to its marker.
+- The welcome card carries a thin line in the logo's colors along its top edge.
+- On phones the title bar and the bottom bars cast soft shadows on the editor, and the status
+  line shares the bottom bar's surface.
+- The default dark and light editor backgrounds are a touch lighter, so the editor stands out
+  from the side bar.
 
 ## [0.1.6] - 2026-12-16
 
