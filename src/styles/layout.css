@@ -103,31 +103,29 @@
     color: var(--text-0);
 }
 
-/* The shown view gets a soft wash of accent that fades away from its marker bar. */
-.activity-item.active {
-    background: linear-gradient(90deg, var(--accent-soft), transparent 75%);
-}
-
-.side-bar-right .activity-item.active {
-    background: linear-gradient(270deg, var(--accent-soft), transparent 75%);
-}
-
-/* The shown view is marked by a bar on the edge next to the side bar. */
+/*
+    The shown view's icon sits on a filled tile; there is no accent bar or wash. The tile is
+    drawn behind the icon so the button keeps its full size for clicks.
+*/
 .activity-item.active::before {
     content: "";
     position: absolute;
-    top: 6px;
-    bottom: 6px;
-    left: 0;
-    width: 2px;
-    border-radius: 0 1px 1px 0;
-    background: var(--accent);
+    z-index: -1;
+    top: 5px;
+    bottom: 5px;
+    left: 7px;
+    right: 7px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-small);
+    background: var(--bg-3);
+    box-shadow: var(--shadow-inset);
 }
 
-.side-bar-right .activity-item.active::before {
-    left: auto;
-    right: 0;
-    border-radius: 1px 0 0 1px;
+/* On the light frame a white tile with a border reads more clearly than a gray one. */
+:root[data-theme="light"] .activity-item.active::before {
+    border-color: var(--border);
+    background: var(--bg-2);
+    box-shadow: var(--shadow-control);
 }
 
 /* Side bar */
