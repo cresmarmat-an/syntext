@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-light.png">
-    <img src="assets/brand/logo-dark.png" alt="Syntext logo" width="112">
-  </picture>
+  <img src="assets/brand/logo.png" alt="Syntext logo" width="112">
 </p>
 
 <h1 align="center">Syntext</h1>

@@ -9,6 +9,13 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+### Changed
+
+- The logo's six lines now each have their own syntax color (purple, blue, teal, green,
+  orange and red), so the mark stands out on dark and light backgrounds. This covers the app
+  icon, the Windows icon and installer picture, the Linux icons, the Android launcher icon
+  and the mark inside the app.
+
 ## [0.1.7] - 2026-12-16
 
 ### Added

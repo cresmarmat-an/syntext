@@ -239,7 +239,6 @@
 .editor-empty-mark {
     width: 56px;
     height: 56px;
-    color: var(--text-3);
     opacity: 0.6;
 }
 

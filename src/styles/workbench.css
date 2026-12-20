@@ -16,7 +16,6 @@
 .logo-mark {
     width: 18px;
     height: 18px;
-    color: var(--text-0);
 }
 
 /* Title bar: frameless on desktop, so the empty parts drag the window. */
