@@ -1,6 +1,9 @@
 /*
     The desktop workbench: activity bar, side bar, editor area over the bottom panel. Areas
     meet edge to edge; a sash between them resizes on drag and resets on double click.
+    Layers, from the base up: activity bar (frame), side bar and bottom panel (chrome), editor
+    (sheet). Each lower area draws the shadow of the higher one along their shared edge, so
+    nothing needs a z-index that reaches across the layout.
 */
 .desktop-workbench {
     display: flex;
@@ -19,6 +22,8 @@
     flex: none;
     flex-direction: column;
     justify-content: space-between;
+    position: relative;
+    isolation: isolate;
     width: var(--activity-bar-width);
     padding: 4px 0;
     border-right: 1px solid var(--border-soft);
@@ -28,6 +33,44 @@
 .side-bar-right .activity-bar {
     border-right: 0;
     border-left: 1px solid var(--border-soft);
+}
+
+/* Cast shadows along the edge that faces a higher layer. */
+.activity-bar::after,
+.side-bar-host::after,
+.panel-host::before {
+    content: "";
+    position: absolute;
+    z-index: 50;
+    pointer-events: none;
+}
+
+.activity-bar::after,
+.side-bar-host::after {
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: var(--cast-size);
+    background: linear-gradient(to left, var(--cast-shadow), var(--cast-shadow-soft) 35%, transparent);
+}
+
+.side-bar-right .activity-bar::after,
+.side-bar-right .side-bar-host::after {
+    left: 0;
+    right: auto;
+    background: linear-gradient(to right, var(--cast-shadow), var(--cast-shadow-soft) 35%, transparent);
+}
+
+.panel-host::before {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--cast-size);
+    background: linear-gradient(to bottom, var(--cast-shadow), var(--cast-shadow-soft) 35%, transparent);
+}
+
+.panel-host.maximized::before {
+    display: none;
 }
 
 .activity-section {
@@ -60,6 +103,15 @@
     color: var(--text-0);
 }
 
+/* The shown view gets a soft wash of accent that fades away from its marker bar. */
+.activity-item.active {
+    background: linear-gradient(90deg, var(--accent-soft), transparent 75%);
+}
+
+.side-bar-right .activity-item.active {
+    background: linear-gradient(270deg, var(--accent-soft), transparent 75%);
+}
+
 /* The shown view is marked by a bar on the edge next to the side bar. */
 .activity-item.active::before {
     content: "";
@@ -80,13 +132,16 @@
 
 /* Side bar */
 .side-bar-host {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex: none;
     flex-direction: column;
     min-width: 0;
     overflow: hidden;
     border-right: 1px solid var(--border-soft);
-    background: var(--bg-1);
+    background: var(--panel-sheen), var(--bg-1);
+    box-shadow: inset 0 1px 0 var(--edge-light);
 }
 
 .side-bar-right .side-bar-host {
@@ -276,6 +331,8 @@
 }
 
 .panel-host {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex: none;
     flex-direction: column;

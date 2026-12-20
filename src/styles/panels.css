@@ -42,7 +42,7 @@
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-small);
     background: var(--bg-0);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) inset;
+    box-shadow: var(--shadow-inset);
     transition: border-color var(--transition-fast);
 }
 
@@ -324,7 +324,7 @@
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-small);
     background: var(--bg-0);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) inset;
+    box-shadow: var(--shadow-inset);
 }
 
 .search-field:focus-within {

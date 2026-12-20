@@ -1,4 +1,7 @@
-/* Things that float above the workbench: quick input, dialogs and toasts. */
+/*
+    Things that float above the workbench. Menus, toasts and tooltips use the menu elevation;
+    the command palette, dialogs and Settings sit highest, over a dimmed backdrop.
+*/
 .quick-input-backdrop,
 .modal-backdrop {
     position: fixed;
@@ -141,6 +144,7 @@
     border-radius: var(--radius-small);
     outline: none;
     background: var(--bg-0);
+    box-shadow: var(--shadow-inset);
     color: var(--text-0);
     font: inherit;
 }
@@ -215,8 +219,8 @@
     padding: 10px 14px 10px 12px;
     border-color: var(--border);
     border-left: 3px solid var(--accent);
-    background: var(--bg-2);
-    box-shadow: var(--shadow-overlay);
+    background: var(--panel-sheen), var(--bg-2);
+    box-shadow: var(--shadow-menu);
     color: var(--text-0);
     line-height: 1.45;
     pointer-events: auto;
@@ -278,7 +282,7 @@
     padding: 4px;
     background: var(--panel-sheen), var(--bg-2);
     border-color: var(--border);
-    box-shadow: var(--shadow-overlay);
+    box-shadow: var(--shadow-menu);
 }
 
 .context-menu-item {
@@ -410,6 +414,7 @@
     border-radius: var(--radius-small);
     outline: none;
     background: var(--bg-0);
+    box-shadow: var(--shadow-inset);
     color: var(--text-0);
     font: inherit;
 }
@@ -587,6 +592,7 @@
     border-radius: var(--radius-small);
     outline: none;
     background: var(--bg-0);
+    box-shadow: var(--shadow-inset);
     color: var(--text-0);
     font: inherit;
 }

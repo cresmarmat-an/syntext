@@ -88,11 +88,39 @@
     display: none;
 }
 
+/*
+    The editor is the lowest layer on a phone: the title bar above it and the bars below it
+    cast soft shadows on its edges. The shadows sit over CodeMirror's sticky gutter and find
+    bar, which is why they take a high z-index inside this isolated box.
+*/
 .mobile-editor {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex: 1;
     min-height: 0;
     overflow: hidden;
+}
+
+.mobile-editor::before,
+.mobile-editor::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 500;
+    height: var(--cast-size);
+    pointer-events: none;
+}
+
+.mobile-editor::before {
+    top: 0;
+    background: linear-gradient(to bottom, var(--cast-shadow), var(--cast-shadow-soft) 35%, transparent);
+}
+
+.mobile-editor::after {
+    bottom: 0;
+    background: linear-gradient(to top, var(--cast-shadow), var(--cast-shadow-soft) 35%, transparent);
 }
 
 /* The title bar already shows the open file's folder path, so the editor gives that row to text. */
@@ -115,11 +143,17 @@
     height: 36px;
 }
 
+/* The status line belongs to the bottom bars, so it shares their surface and casts no shadow of its own. */
 .statusbar.compact {
     gap: 8px;
     padding: 0 10px;
-    border-top: 0;
-    background: transparent;
+    border-top: 1px solid var(--border-soft);
+    background: var(--bg-1);
+    box-shadow: inset 0 1px 0 var(--edge-light);
+}
+
+.statusbar.compact::before {
+    display: none;
 }
 
 .statusbar.compact .status-section {
@@ -135,6 +169,7 @@
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border-soft);
     background: var(--bg-1);
+    box-shadow: inset 0 1px 0 var(--edge-light);
 }
 
 .mobile-nav-button {
@@ -216,6 +251,7 @@
     padding: 4px 6px;
     border-top: 1px solid var(--border-soft);
     background: var(--bg-1);
+    box-shadow: inset 0 1px 0 var(--edge-light);
 }
 
 .mobile-shell.editor-focused .key-accessory {
@@ -520,6 +556,14 @@
 
     .mobile-main {
         padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .mobile-editor::after {
+        top: 0;
+        right: auto;
+        width: var(--cast-size);
+        height: auto;
+        background: linear-gradient(to right, var(--cast-shadow), var(--cast-shadow-soft) 35%, transparent);
     }
 
     .mobile-nav {

@@ -1,8 +1,14 @@
 /*
-    Design tokens. Surfaces step up in lightness (bg-0 is the window frame, bg-3 a hovered
-    control). The desktop workbench is flat: areas meet edge to edge and are told apart by
-    their surface and a hairline border. Shadows are kept for things that float: menus,
-    dialogs and the phone's sheets.
+    Design tokens. The workbench is built in layers, from the base up:
+    - frame (bg-0): title bar, activity bar and status bar
+    - chrome (bg-1): side bar, bottom panel and the editor tab strip
+    - sheet (editor-bg): the editor itself, the top layer of the workbench
+    - raised (bg-2 and up): cards, controls and everything that floats
+    Areas still meet edge to edge. A lower layer shows a soft cast shadow along the edge where
+    a higher one meets it (--cast-shadow), raised surfaces catch a light top edge (--edge-light)
+    and fields sit recessed (--shadow-inset). Floating things use the elevation scale:
+    --shadow-control (buttons), --shadow-panel (cards), --shadow-menu (menus, tooltips, toasts)
+    and --shadow-overlay (palette, dialogs, Settings, the phone's sheets).
 */
 :root {
     --font-ui: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Roboto", "Ubuntu", sans-serif;
@@ -23,16 +29,19 @@
     --editor-tabs-height: 35px;
     --row-height: 24px;
     --transition-fast: 120ms ease;
+    --cast-size: 12px;
+    /* The logo's bar colors, top to bottom, used as a thin accent line on the welcome card. */
+    --brand-stripe: linear-gradient(90deg, #a855f7, #3b82f6, #0891b2, #16a34a, #d97706, #e5484d);
 }
 
 :root,
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg-0: #0b0d10;
-    --bg-1: #111418;
-    --bg-2: #161a1f;
-    --bg-3: #1d2228;
-    --bg-4: #252b33;
+    --bg-0: #090b0d;
+    --bg-1: #0e1115;
+    --bg-2: #181c22;
+    --bg-3: #1f242b;
+    --bg-4: #282e37;
     --border-soft: rgba(255, 255, 255, 0.055);
     --border: rgba(255, 255, 255, 0.09);
     --border-strong: rgba(255, 255, 255, 0.16);
@@ -49,13 +58,19 @@
     --selection: rgba(76, 141, 255, 0.28);
     --hover: rgba(255, 255, 255, 0.045);
     --active: rgba(255, 255, 255, 0.075);
-    --panel-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0%, rgba(255, 255, 255, 0) 120px);
-    --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 28px -8px rgba(0, 0, 0, 0.55);
-    --shadow-overlay: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 4px 12px rgba(0, 0, 0, 0.4), 0 24px 64px -12px rgba(0, 0, 0, 0.7);
-    --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 1px 2px rgba(0, 0, 0, 0.4);
+    --panel-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 120px);
+    --frame-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0));
+    --edge-light: rgba(255, 255, 255, 0.04);
+    --cast-shadow: rgba(0, 0, 0, 0.6);
+    --cast-shadow-soft: rgba(0, 0, 0, 0.24);
+    --shadow-inset: 0 1px 2px rgba(0, 0, 0, 0.35) inset, 0 -1px 0 rgba(255, 255, 255, 0.03) inset;
+    --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
+    --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 28px -8px rgba(0, 0, 0, 0.55);
+    --shadow-menu: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 0 0 1px rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.35), 0 16px 36px -10px rgba(0, 0, 0, 0.6);
+    --shadow-overlay: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 0 0 1px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.4), 0 32px 80px -16px rgba(0, 0, 0, 0.8);
     --backdrop: rgba(4, 5, 7, 0.55);
 
-    --editor-bg: #0e1114;
+    --editor-bg: #161a20;
     --editor-fg: #d4d7dc;
     --editor-line-highlight: rgba(255, 255, 255, 0.035);
     --editor-selection: rgba(76, 141, 255, 0.28);
@@ -66,11 +81,11 @@
 
 :root[data-theme="light"] {
     color-scheme: light;
-    --bg-0: #e9ebee;
-    --bg-1: #f6f7f9;
+    --bg-0: #e5e8ec;
+    --bg-1: #f1f3f6;
     --bg-2: #ffffff;
-    --bg-3: #eef0f3;
-    --bg-4: #e2e5ea;
+    --bg-3: #eaedf1;
+    --bg-4: #dfe3e9;
     --border-soft: rgba(15, 23, 42, 0.06);
     --border: rgba(15, 23, 42, 0.1);
     --border-strong: rgba(15, 23, 42, 0.18);
@@ -87,12 +102,18 @@
     --hover: rgba(15, 23, 42, 0.045);
     --active: rgba(15, 23, 42, 0.075);
     --panel-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 120px);
+    --frame-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+    --edge-light: rgba(255, 255, 255, 0.85);
+    --cast-shadow: rgba(15, 23, 42, 0.1);
+    --cast-shadow-soft: rgba(15, 23, 42, 0.04);
+    --shadow-inset: 0 1px 2px rgba(15, 23, 42, 0.08) inset;
+    --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.1);
     --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(15, 23, 42, 0.08), 0 10px 28px -10px rgba(15, 23, 42, 0.18);
-    --shadow-overlay: 0 4px 12px rgba(15, 23, 42, 0.12), 0 24px 64px -12px rgba(15, 23, 42, 0.3);
-    --shadow-control: 0 1px 2px rgba(15, 23, 42, 0.1);
+    --shadow-menu: 0 0 0 1px rgba(15, 23, 42, 0.04), 0 4px 10px rgba(15, 23, 42, 0.08), 0 16px 36px -10px rgba(15, 23, 42, 0.22);
+    --shadow-overlay: 0 0 0 1px rgba(15, 23, 42, 0.05), 0 6px 16px rgba(15, 23, 42, 0.1), 0 32px 80px -16px rgba(15, 23, 42, 0.35);
     --backdrop: rgba(15, 23, 42, 0.25);
 
-    --editor-bg: #ffffff;
+    --editor-bg: #fdfdfe;
     --editor-fg: #1f2328;
     --editor-line-highlight: rgba(15, 23, 42, 0.035);
     --editor-selection: rgba(47, 111, 228, 0.2);
