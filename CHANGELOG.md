@@ -9,6 +9,8 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-22
+
 ### Added
 
 - Corner roundness in Settings, under Appearance: from 0% for square corners to 200%, it
@@ -331,7 +333,9 @@ First release.
 - Installers for Windows (`.exe`), Linux (`.deb` and AppImage) and Android (`.apk`), with a
   `SHA256SUMS` file.
 
-[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/cresmarmat-an/syntext/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/cresmarmat-an/syntext/compare/v0.1.7...v0.1.8
+[0.1.7]: https://github.com/cresmarmat-an/syntext/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/cresmarmat-an/syntext/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/cresmarmat-an/syntext/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/cresmarmat-an/syntext/compare/v0.1.3...v0.1.4
