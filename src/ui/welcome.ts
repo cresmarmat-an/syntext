@@ -15,39 +15,33 @@ export interface WelcomeDependencies {
     mobile: boolean;
 }
 
+interface WelcomeAction {
+    command: string;
+    label: string;
+}
+
 /*
-    The card shown before a folder is open: the logo, an Open Folder button and recent folders,
-    centered over the dotted backdrop.
+    The screen shown before a folder is open, laid out like an empty editor: the logo, a short
+    list of ways to start with their keys on the right, and the recent folders under it in the
+    same plain rows. Phones have no file picker, so they offer the app's own folder instead.
 */
 export class WelcomeView {
     readonly element: HTMLElement;
-    private readonly recentList = h("div", { className: "welcome-recent-list" });
+    private readonly recentList = h("div", { className: "welcome-list" });
     private readonly recentSection: HTMLElement;
     private readonly disposables = new DisposableStore();
 
     constructor(private readonly deps: WelcomeDependencies) {
-        const primary = h("button", { className: "primary-button", attrs: { type: "button" } }, icon("folderOpen"), h("span", { text: "Open Folder" }));
-        primary.addEventListener("click", () => deps.commands.execute("file.openFolder"));
-        const shortcut = deps.commands.shortcutFor("file.openFolder");
-        // A single file opens together with its folder; phones have no file picker but have their own folder.
-        const secondary = deps.mobile
-            ? chipButton("folder", "Open Syntext Folder", () => deps.commands.execute("file.openDefaultFolder"))
-            : deps.commands.has("file.openFile")
-              ? chipButton("file", "Open File", () => deps.commands.execute("file.openFile"))
-              : null;
+        const actions: WelcomeAction[] = [
+            { command: "file.openFolder", label: "Open Folder" },
+            deps.mobile ? { command: "file.openDefaultFolder", label: "Open Syntext Folder" } : { command: "file.openFile", label: "Open File" },
+            { command: "file.newFile", label: "New File" },
+            { command: "workbench.commandPalette", label: "Show All Commands" },
+        ];
+        const actionList = h("div", { className: "welcome-list" }, ...actions.filter((action) => deps.commands.has(action.command)).map((action) => this.renderAction(action)));
 
         this.recentSection = h("div", { className: "welcome-recent" }, h("div", { className: "welcome-section-title", text: "Recent folders" }), this.recentList);
-        const card = h(
-            "div",
-            { className: "welcome-card" },
-            h("div", { className: "welcome-logo" }, logoMark()),
-            h("h1", { className: "welcome-title", text: "Syntext" }),
-            h("p", { className: "welcome-subtitle", text: deps.mobile ? "Open a folder on this device, or keep files in the Syntext folder." : secondary === null ? "Open a folder to start editing." : "Open a folder or a file to start editing." }),
-            h("div", { className: "welcome-actions" }, primary, shortcut === null || deps.mobile ? null : shortcutKeys(shortcut)),
-            secondary,
-            this.recentSection,
-        );
-        this.element = h("div", { className: "welcome" }, card);
+        this.element = h("div", { className: "welcome" }, h("div", { className: "welcome-body" }, h("div", { className: "welcome-logo" }, logoMark()), actionList, this.recentSection));
 
         this.disposables.add(
             deps.settings.onDidChange.on((key) => {
@@ -63,6 +57,14 @@ export class WelcomeView {
         this.disposables.dispose();
     }
 
+    private renderAction(action: WelcomeAction): HTMLElement {
+        // Phones have no keyboard shortcuts to show.
+        const shortcut = this.deps.mobile ? null : this.deps.commands.shortcutFor(action.command);
+        const row = h("button", { className: "welcome-row", attrs: { type: "button" } }, h("span", { className: "welcome-row-label", text: action.label }), shortcut === null ? null : shortcutKeys(shortcut));
+        row.addEventListener("click", () => this.deps.commands.execute(action.command));
+        return row;
+    }
+
     private renderRecent(): void {
         const folders = this.deps.settings.get("recentFolders");
         this.recentSection.hidden = folders.length === 0;
@@ -72,19 +74,13 @@ export class WelcomeView {
     private renderFolder(folder: string): HTMLElement {
         const row = h(
             "button",
-            { className: "welcome-recent-row", title: folder, attrs: { type: "button" } },
-            icon("folder"),
-            h("span", { className: "welcome-recent-name", text: basename(folder) }),
-            h("span", { className: "welcome-recent-path", text: dirname(folder) }),
+            { className: "welcome-row welcome-recent-row", title: folder, attrs: { type: "button" } },
+            h("span", { className: "welcome-row-label", text: basename(folder) }),
+            // The path is cut from the left when long; the marks keep its slashes in place in that layout.
+            h("span", { className: "welcome-recent-path", text: `\u202A${dirname(folder)}\u202C` }),
             iconButton({ icon: icon("close"), label: "Remove from recent folders", className: "welcome-recent-remove", onClick: () => this.deps.settings.removeRecentFolder(folder) }),
         );
         row.addEventListener("click", () => void this.deps.openFolder(folder));
         return row;
     }
-}
-
-function chipButton(iconName: "file" | "folder", label: string, onClick: () => void): HTMLButtonElement {
-    const button = h("button", { className: "chip-button welcome-open-file", attrs: { type: "button" } }, icon(iconName), h("span", { text: label }));
-    button.addEventListener("click", onClick);
-    return button;
 }

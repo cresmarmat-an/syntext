@@ -10,7 +10,7 @@ import { showContextMenu } from "./context-menu";
 import { h, iconButton } from "./dom";
 import { icon, type IconName } from "./icons";
 
-// A newer release that can be installed, shown as a button beside the window buttons.
+// A newer release that can be installed, offered by an update button.
 export interface UpdateNotice {
     readonly availableVersion: string | null;
     readonly onDidChangeAvailable: Emitter<void>;
@@ -75,8 +75,7 @@ export class Titlebar {
             const history = h("div", { className: "titlebar-group" }, this.action("arrowLeft", "Go Back", "navigate.back"), this.action("arrowRight", "Go Forward", "navigate.forward"));
             left.append(menuButton, history);
             center.append(this.commandCenter());
-            // Settings sits at the bottom of the view icon strip on the desktop.
-            right.append(this.updateButton);
+            // On the desktop, updates and Settings sit at the bottom of the view icon strip.
         }
 
         if (deps.window.available) {
@@ -88,7 +87,7 @@ export class Titlebar {
                 maximize,
                 iconButton({ icon: icon("close"), label: "Close", className: "window-button close", onClick: () => void deps.window.close() }),
             );
-            right.append(h("div", { className: "titlebar-divider" }), windowControls);
+            right.append(windowControls);
             this.maximizeButton = maximize;
             deps.window.onResized(() => void this.updateMaximized());
             void this.updateMaximized();

@@ -268,6 +268,8 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
     const quickInput = new QuickInput(workbench, (error) => reportError("The list could not be shown.", error));
     const statusbar = new Statusbar({ editors, workspace, extensions, commands, settings, output, compact: platform.mobile });
 
+    const updates = new UpdateService({ system: backend.system, settings, notify, confirmRestart: () => confirmQuit(documents, reportError), offerInBackground: notifyWithActions });
+
     const shell: Shell = platform.mobile
         ? new MobileShell({
               editors,
@@ -281,7 +283,7 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
               fileIcon: (path, languageId) => icons.fileIcon(path, languageId),
               workspaceRoot: () => workspace.root,
           })
-        : new DesktopShell({ editors, settings, workspace, commands, explorer, search, outline, extensions: extensionsPanel, terminal, output: outputView, reportError });
+        : new DesktopShell({ editors, settings, workspace, commands, explorer, search, outline, extensions: extensionsPanel, terminal, output: outputView, updates, reportError });
 
     const openFiles = new OpenFilesTracker({ settings, workspace, documents, editors, focusRestoredFile: !platform.mobile });
     // Switching folders closes the current files (asking about unsaved ones) and reopens the new folder's.
@@ -331,7 +333,6 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
         recentFolders: () => settings.get("recentFolders"),
         openFolder: (path) => openFolder(path),
     });
-    const updates = new UpdateService({ system: backend.system, settings, notify, confirmRestart: () => confirmQuit(documents, reportError), offerInBackground: notifyWithActions });
     const settingsView = new SettingsView({
         settings,
         commands,

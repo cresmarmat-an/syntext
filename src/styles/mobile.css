@@ -166,6 +166,35 @@
     min-height: 0;
 }
 
+/* Rows on the welcome screen follow the phone's list sizes. */
+.workbench.mobile .welcome-body {
+    width: 100%;
+}
+
+.workbench.mobile .welcome-row {
+    height: var(--touch-target);
+    padding: 0 var(--phone-margin);
+    border-radius: var(--radius);
+    font-size: 17px;
+}
+
+.workbench.mobile .welcome-section-title {
+    margin-left: var(--phone-margin);
+    font-size: 13px;
+}
+
+.workbench.mobile .welcome-recent-path {
+    font-size: 13px;
+}
+
+/* No pointer hovers on a phone, so the remove button stays in view. */
+.workbench.mobile .welcome-recent-remove {
+    width: var(--touch-target);
+    height: var(--touch-target);
+    margin-right: -12px;
+    opacity: 1;
+}
+
 .mobile-shell.showing-welcome .mobile-editor,
 .mobile-shell.showing-welcome .key-accessory {
     display: none;

@@ -87,6 +87,23 @@
     background: var(--accent-wash);
 }
 
+/* An update ready to install: the button takes the accent color and a small dot. */
+.activity-item.update-item.available {
+    color: var(--accent);
+}
+
+.activity-item.update-item.available::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-fill);
+    box-shadow: 0 0 0 2px var(--chrome-bg);
+}
+
 /* Side bar */
 .side-bar-host {
     position: relative;
@@ -315,7 +332,7 @@
 }
 
 .editor-area.showing-welcome {
-    background: var(--app-bg);
+    background: var(--editor-bg);
 }
 
 .editor-area.showing-welcome > .editor-dock {

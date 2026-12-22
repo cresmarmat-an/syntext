@@ -15,6 +15,8 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 - Corner roundness in Settings, under Appearance: from 0% for square corners to 200%, it
   changes the corners of panels, buttons, tabs, menus, dialogs and the phone layout together.
+- An update button above Settings at the bottom of the view icons. It checks for updates
+  until a newer release is found, then turns into a button that installs it.
 
 ### Changed
 
@@ -24,7 +26,8 @@ Unreleased as you go, and rename that heading to the new version before you push
   README and the mark inside the app. The Android themed icon stays one color.
 - A new, more organized desktop layout. A toolbar runs along the top with the app menu, Back
   and Forward on the left and a Go to File field with its shortcut in the middle. Settings sits
-  at the bottom of the view icons, in line with them. The view icons, the side bar, the tab strip and the status bar share one frame
+  at the bottom of the view icons, in line with them, and the line beside the window buttons is
+  gone. The window opens maximized. The view icons, the side bar, the tab strip and the status bar share one frame
   around the editor, split by thin lines. The Explorer names the open folder once, with its
   buttons beside it, and Outline sits under it as its own section. Text uses the system font
   in clearer sizes and weights, and links in the Markdown preview are underlined.
@@ -45,6 +48,9 @@ Unreleased as you go, and rename that heading to the new version before you push
 - Settings on phones is a list of areas under a large title; each area opens on its own
   screen with a back button, as inset groups of rows. Switches have phone proportions, choices
   show their value on the right with a chevron, and numbers sit in small fields on the right.
+- The welcome screen looks like an empty editor: the logo, then Open Folder, Open File (Open
+  Syntext Folder on phones), New File and Show All Commands with their keys on the right, and
+  the recent folders in the same plain rows. This applies on desktop and phones.
 - The default dark and light editor backgrounds match the new surfaces.
 
 ## [0.1.7] - 2026-12-16

@@ -14,6 +14,7 @@ import type { SearchView } from "../ui/panels/search-view";
 import type { TerminalPanel } from "../ui/panels/terminal-panel";
 import { createSash } from "../ui/sash";
 import { PaneStack, ViewContainer } from "../ui/side-bar";
+import type { UpdateNotice } from "../ui/titlebar";
 import type { WorkbenchView } from "../ui/view";
 import type { WorkspaceService } from "../workspace/workspace-service";
 import { EditorDock } from "./editor-dock";
@@ -32,6 +33,8 @@ export interface DesktopShellDependencies {
     // Null where no shell can be started (the browser preview).
     terminal: TerminalPanel | null;
     output: OutputView;
+    // Shown as the update button at the bottom of the view icons.
+    updates: UpdateNotice;
     reportError: (message: string, error: unknown) => void;
 }
 
@@ -116,7 +119,7 @@ export class DesktopShell implements Shell {
         });
         this.panelHost.append(this.panel.element);
 
-        this.activityBar = new ActivityBar({ items: ACTIVITY_ITEMS, commands: deps.commands, onDidPick: (view) => this.toggleSideView(view) });
+        this.activityBar = new ActivityBar({ items: ACTIVITY_ITEMS, commands: deps.commands, updates: deps.updates, onDidPick: (view) => this.toggleSideView(view) });
         this.editorDock = new EditorDock({ editors: deps.editors });
         this.editorArea.append(this.editorDock.element);
 
