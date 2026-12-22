@@ -81,7 +81,7 @@ export class TextMateEngine {
         const defaults: IRawTheme["settings"][number] = {
             settings: {
                 foreground: theme.colors["editor.foreground"] ?? (theme.kind === "dark" ? "#d4d4d4" : "#1f1f1f"),
-                background: theme.colors["editor.background"] ?? (theme.kind === "dark" ? "#161a20" : "#fdfdfe"),
+                background: theme.colors["editor.background"] ?? (theme.kind === "dark" ? "#1e1e20" : "#ffffff"),
             },
         };
         this.rawTheme = { name: theme.label, settings: [defaults, ...theme.tokenColors] };

@@ -167,9 +167,12 @@
     vertical-align: middle;
 }
 
+/* The silver accent is close to the text color, so links also carry an underline. */
 .preview-markdown a {
     color: var(--accent);
-    text-decoration: none;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 2px;
 }
 
 .preview-markdown a:hover {

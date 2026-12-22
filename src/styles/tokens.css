@@ -1,123 +1,175 @@
 /*
-    Design tokens. The workbench is built in layers, from the base up:
-    - frame (bg-0): title bar, activity bar and status bar
-    - chrome (bg-1): side bar, bottom panel and the editor tab strip
-    - sheet (editor-bg): the editor itself, the top layer of the workbench
-    - raised (bg-2 and up): cards, controls and everything that floats
-    Areas still meet edge to edge. A lower layer shows a soft cast shadow along the edge where
-    a higher one meets it (--cast-shadow), raised surfaces catch a light top edge (--edge-light)
-    and fields sit recessed (--shadow-inset). Floating things use the elevation scale:
-    --shadow-control (buttons), --shadow-panel (cards), --shadow-menu (menus, tooltips, toasts)
-    and --shadow-overlay (palette, dialogs, Settings, the phone's sheets).
+    Design tokens. The window has two surfaces. The chrome (--chrome-bg) frames the work: the
+    title bar, the activity bar and side bar, the editor's tab strip, the bottom panel's header
+    and the status bar, all edge to edge and split by hairlines (--border-soft). The content
+    (--app-bg, --editor-bg) is where you read and type. Controls are quiet: flat fields
+    (--field-bg), and a raised thumb (--tile-bg, --shadow-control) only where a control picks
+    one of several, as in a segmented picker. The accent is the logo's own brushed silver:
+    --accent-fill runs left to right from white into cool steel exactly like the logo's bars on
+    dark themes, and the same run a few shades deeper on light themes, where white would
+    vanish; --accent-wash is a faint version of it for selected rows. Text on --accent-fill uses
+    --accent-contrast and meets WCAG AA. Elevation: --shadow-control (buttons, thumbs),
+    --shadow-glass (the phone's floating bottom bar), --shadow-menu (menus, toasts) and
+    --shadow-overlay (palette, dialogs, Settings, sheets).
+
+    Every corner radius is a base size times --roundness, which the Corner roundness setting
+    sets (1 by default, 0 for square corners, 2 for the roundest).
 */
 :root {
-    --font-ui: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Roboto", "Ubuntu", sans-serif;
-    --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", "SF Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
-    --font-size-ui: 12.5px;
-    --font-size-small: 11.5px;
-    --font-size-tiny: 10.5px;
+    --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, "Roboto", "Ubuntu", sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", "Fira Code", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+    --font-size-ui: 13px;
+    --font-size-small: 12px;
+    --font-size-tiny: 11px;
     --editor-font-size: 13px;
 
-    --radius-small: 5px;
-    --radius: 8px;
-    --radius-large: 12px;
+    --roundness: 1;
+    --radius-tiny: calc(4px * var(--roundness));
+    --radius-small: calc(6px * var(--roundness));
+    --radius: calc(8px * var(--roundness));
+    --radius-large: calc(12px * var(--roundness));
+    --radius-card: calc(14px * var(--roundness));
+    /* Large enough to make anything up to 32 pixels tall a capsule at the default roundness. */
+    --radius-capsule: calc(16px * var(--roundness));
+    --gutter: 8px;
     --gap: 8px;
-    --titlebar-height: 36px;
+    --titlebar-height: 40px;
     --statusbar-height: 24px;
-    --panel-header-height: 35px;
-    --activity-bar-width: 48px;
-    --editor-tabs-height: 35px;
-    --row-height: 24px;
+    --panel-header-height: 36px;
+    --activity-bar-width: 46px;
+    --editor-tabs-height: 36px;
+    --row-height: 26px;
     --transition-fast: 120ms ease;
-    --cast-size: 12px;
-    /* The logo's bar colors, top to bottom, used as a thin accent line on the welcome card. */
-    --brand-stripe: linear-gradient(90deg, #a855f7, #3b82f6, #0891b2, #16a34a, #d97706, #e5484d);
+    --glass-blur: blur(24px) saturate(160%);
+    /* The logo's bars, left to right. */
+    --logo-gradient: linear-gradient(90deg, #ffffff 0%, #f4f7fa 30%, #dce3eb 55%, #b2bac5 76%, #8b94a1 93%, #9ca4af 100%);
 }
 
 :root,
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg-0: #090b0d;
-    --bg-1: #0e1115;
-    --bg-2: #181c22;
-    --bg-3: #1f242b;
-    --bg-4: #282e37;
-    --border-soft: rgba(255, 255, 255, 0.055);
-    --border: rgba(255, 255, 255, 0.09);
-    --border-strong: rgba(255, 255, 255, 0.16);
-    --text-0: #e6e8eb;
-    --text-1: #a3a9b3;
-    --text-2: #6b727d;
-    --text-3: #4b515a;
-    --accent: #4c8dff;
-    --accent-soft: rgba(76, 141, 255, 0.16);
-    --accent-contrast: #ffffff;
-    --success: #3fbf7f;
-    --warning: #e3a33b;
-    --danger: #ef5b5b;
-    --selection: rgba(76, 141, 255, 0.28);
-    --hover: rgba(255, 255, 255, 0.045);
-    --active: rgba(255, 255, 255, 0.075);
-    --panel-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 120px);
-    --frame-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0));
-    --edge-light: rgba(255, 255, 255, 0.04);
-    --cast-shadow: rgba(0, 0, 0, 0.6);
-    --cast-shadow-soft: rgba(0, 0, 0, 0.24);
-    --shadow-inset: 0 1px 2px rgba(0, 0, 0, 0.35) inset, 0 -1px 0 rgba(255, 255, 255, 0.03) inset;
-    --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
-    --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 28px -8px rgba(0, 0, 0, 0.55);
-    --shadow-menu: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 0 0 1px rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.35), 0 16px 36px -10px rgba(0, 0, 0, 0.6);
-    --shadow-overlay: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 0 0 1px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.4), 0 32px 80px -16px rgba(0, 0, 0, 0.8);
-    --backdrop: rgba(4, 5, 7, 0.55);
+    --bg-0: #1c1c1e;
+    --bg-1: #19191b;
+    --bg-2: #2c2c2e;
+    --bg-3: #3a3a3c;
+    --border-soft: rgba(255, 255, 255, 0.07);
+    --border: rgba(255, 255, 255, 0.11);
+    --border-strong: rgba(255, 255, 255, 0.2);
+    --text-0: #f2f2f4;
+    --text-1: #c4c4c9;
+    --text-2: #8e8e93;
+    --text-3: #5d5d62;
+    --app-bg: #1e1e20;
+    --chrome-bg: #252527;
+    --icon-silver: #b2bac5;
+    --glass-bg: linear-gradient(180deg, rgba(58, 58, 62, 0.72), rgba(44, 44, 48, 0.72));
+    --card-bg: #2a2a2d;
+    --group-bg: rgba(255, 255, 255, 0.045);
+    /* Phone screens: grouped lists sit as inset cells on a slightly deeper page. */
+    --grouped-bg: #141416;
+    --grouped-cell: #242427;
+    --search-field-bg: rgba(118, 118, 128, 0.24);
+    --bar-bg: rgba(30, 30, 32, 0.82);
+    --card-border: rgba(255, 255, 255, 0.09);
+    --tile-bg: #5a5a5f;
+    --tab-active-bg: #353538;
+    --field-bg: rgba(255, 255, 255, 0.07);
+    --accent: #dce3eb;
+    --accent-soft: rgba(220, 227, 235, 0.16);
+    --accent-contrast: #1c1c1e;
+    --accent-fill: var(--logo-gradient);
+    --accent-wash: linear-gradient(90deg, rgba(244, 247, 250, 0.3), rgba(220, 227, 235, 0.2) 45%, rgba(139, 148, 161, 0.14));
+    --focus-ring: rgba(220, 227, 235, 0.75);
+    --selection-fill: rgba(255, 255, 255, 0.1);
+    --switch-off: rgba(255, 255, 255, 0.16);
+    --switch-on: var(--logo-gradient);
+    --switch-knob: #f4f4f6;
+    --switch-knob-on: #2c2c2e;
+    --success: #32d074;
+    --warning: #ffb340;
+    --danger: #ff5f57;
+    --selection: rgba(200, 210, 224, 0.22);
+    --hover: rgba(255, 255, 255, 0.06);
+    --active: rgba(255, 255, 255, 0.1);
+    --edge-light: rgba(255, 255, 255, 0.06);
+    --cast-shadow: rgba(0, 0, 0, 0.5);
+    --shadow-inset: 0 0.5px 0 rgba(255, 255, 255, 0.04) inset;
+    --shadow-control: 0 0.5px 0 rgba(255, 255, 255, 0.12) inset, 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-glass: 0 0.5px 0 rgba(255, 255, 255, 0.08) inset, 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 12px 32px -14px rgba(0, 0, 0, 0.7);
+    --shadow-panel: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 8px 24px -10px rgba(0, 0, 0, 0.6);
+    --shadow-menu: 0 0.5px 0 rgba(255, 255, 255, 0.1) inset, 0 0 0 0.5px rgba(0, 0, 0, 0.7), 0 10px 30px -8px rgba(0, 0, 0, 0.6);
+    --shadow-overlay: 0 0.5px 0 rgba(255, 255, 255, 0.1) inset, 0 0 0 0.5px rgba(0, 0, 0, 0.7), 0 24px 70px -16px rgba(0, 0, 0, 0.8);
+    --backdrop: rgba(0, 0, 0, 0.42);
 
-    --editor-bg: #161a20;
-    --editor-fg: #d4d7dc;
-    --editor-line-highlight: rgba(255, 255, 255, 0.035);
-    --editor-selection: rgba(76, 141, 255, 0.28);
-    --editor-cursor: #e6e8eb;
-    --editor-gutter-fg: #4b515a;
-    --editor-gutter-active-fg: #a3a9b3;
+    --editor-bg: #1e1e20;
+    --editor-fg: #dcdcdf;
+    --editor-line-highlight: rgba(255, 255, 255, 0.04);
+    --editor-selection: rgba(200, 210, 224, 0.22);
+    --editor-cursor: #f2f2f4;
+    --editor-gutter-fg: #5d5d62;
+    --editor-gutter-active-fg: #c4c4c9;
 }
 
 :root[data-theme="light"] {
     color-scheme: light;
-    --bg-0: #e5e8ec;
-    --bg-1: #f1f3f6;
+    --bg-0: #f5f5f7;
+    --bg-1: #f7f7f9;
     --bg-2: #ffffff;
-    --bg-3: #eaedf1;
-    --bg-4: #dfe3e9;
-    --border-soft: rgba(15, 23, 42, 0.06);
-    --border: rgba(15, 23, 42, 0.1);
-    --border-strong: rgba(15, 23, 42, 0.18);
-    --text-0: #1b1f24;
-    --text-1: #4d5560;
-    --text-2: #7b838e;
-    --text-3: #a4abb5;
-    --accent: #2f6fe4;
-    --accent-soft: rgba(47, 111, 228, 0.12);
-    --success: #1f9d61;
+    --bg-3: #ececf0;
+    --border-soft: rgba(0, 0, 0, 0.07);
+    --border: rgba(0, 0, 0, 0.11);
+    --border-strong: rgba(0, 0, 0, 0.2);
+    --text-0: #1d1d1f;
+    --text-1: #48484c;
+    --text-2: #7a7a80;
+    --text-3: #aeaeb3;
+    --app-bg: #ffffff;
+    --chrome-bg: #f5f5f7;
+    --icon-silver: #6a7584;
+    --glass-bg: linear-gradient(180deg, rgba(244, 244, 247, 0.86), rgba(236, 237, 241, 0.86));
+    --card-bg: #ffffff;
+    --group-bg: #ffffff;
+    --grouped-bg: #f2f2f7;
+    --grouped-cell: #ffffff;
+    --search-field-bg: rgba(118, 118, 128, 0.12);
+    --bar-bg: rgba(249, 249, 251, 0.86);
+    --card-border: rgba(0, 0, 0, 0.08);
+    --tile-bg: #ffffff;
+    --tab-active-bg: #ffffff;
+    --field-bg: rgba(0, 0, 0, 0.05);
+    --accent: #4f5a69;
+    --accent-soft: rgba(79, 90, 105, 0.12);
+    --accent-contrast: #ffffff;
+    /* The logo's run, deepened so white text on it keeps at least 4.5:1 from end to end. */
+    --accent-fill: linear-gradient(90deg, #6a7584 0%, #5d6878 40%, #4a5462 78%, #3f4856 93%, #4b5462 100%);
+    --accent-wash: linear-gradient(90deg, rgba(106, 117, 132, 0.2), rgba(93, 104, 120, 0.12) 60%, rgba(75, 84, 98, 0.07));
+    --focus-ring: rgba(79, 90, 105, 0.7);
+    --selection-fill: rgba(0, 0, 0, 0.065);
+    --switch-off: rgba(0, 0, 0, 0.1);
+    --switch-on: var(--accent-fill);
+    --switch-knob: #ffffff;
+    --switch-knob-on: #ffffff;
+    --success: #1f9d55;
     --warning: #b7791f;
-    --danger: #d64545;
-    --selection: rgba(47, 111, 228, 0.2);
-    --hover: rgba(15, 23, 42, 0.045);
-    --active: rgba(15, 23, 42, 0.075);
-    --panel-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 120px);
-    --frame-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
-    --edge-light: rgba(255, 255, 255, 0.85);
-    --cast-shadow: rgba(15, 23, 42, 0.1);
-    --cast-shadow-soft: rgba(15, 23, 42, 0.04);
-    --shadow-inset: 0 1px 2px rgba(15, 23, 42, 0.08) inset;
-    --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.1);
-    --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(15, 23, 42, 0.08), 0 10px 28px -10px rgba(15, 23, 42, 0.18);
-    --shadow-menu: 0 0 0 1px rgba(15, 23, 42, 0.04), 0 4px 10px rgba(15, 23, 42, 0.08), 0 16px 36px -10px rgba(15, 23, 42, 0.22);
-    --shadow-overlay: 0 0 0 1px rgba(15, 23, 42, 0.05), 0 6px 16px rgba(15, 23, 42, 0.1), 0 32px 80px -16px rgba(15, 23, 42, 0.35);
-    --backdrop: rgba(15, 23, 42, 0.25);
+    --danger: #e0443e;
+    --selection: rgba(74, 90, 115, 0.17);
+    --hover: rgba(0, 0, 0, 0.045);
+    --active: rgba(0, 0, 0, 0.08);
+    --edge-light: rgba(255, 255, 255, 0.9);
+    --cast-shadow: rgba(0, 0, 0, 0.1);
+    --shadow-inset: 0 0.5px 1px rgba(0, 0, 0, 0.06) inset;
+    --shadow-control: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.1);
+    --shadow-glass: 0 0 0 0.5px rgba(0, 0, 0, 0.09), 0 10px 30px -14px rgba(0, 0, 0, 0.2);
+    --shadow-panel: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 8px 24px -12px rgba(0, 0, 0, 0.18);
+    --shadow-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 10px 30px -8px rgba(0, 0, 0, 0.22);
+    --shadow-overlay: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 24px 70px -16px rgba(0, 0, 0, 0.3);
+    --backdrop: rgba(0, 0, 0, 0.18);
 
-    --editor-bg: #fdfdfe;
-    --editor-fg: #1f2328;
-    --editor-line-highlight: rgba(15, 23, 42, 0.035);
-    --editor-selection: rgba(47, 111, 228, 0.2);
-    --editor-cursor: #1b1f24;
-    --editor-gutter-fg: #a4abb5;
-    --editor-gutter-active-fg: #4d5560;
+    --editor-bg: #ffffff;
+    --editor-fg: #1d1d1f;
+    --editor-line-highlight: rgba(0, 0, 0, 0.035);
+    --editor-selection: rgba(74, 90, 115, 0.17);
+    --editor-cursor: #1d1d1f;
+    --editor-gutter-fg: #aeaeb3;
+    --editor-gutter-active-fg: #48484c;
 }

@@ -21,7 +21,7 @@ export interface MobileShellDependencies {
     outline: WorkbenchView;
     extensions: WorkbenchView;
     output: WorkbenchView;
-    // The compact status bar, placed between the editor and the coding keys.
+    // The compact status bar, shown as a slim line between the screen title and the editor.
     statusbar: HTMLElement;
     fileIcon: (path: string, languageId: string) => Element;
     workspaceRoot: () => string | null;
@@ -74,6 +74,13 @@ const ACCESSORY_SYMBOLS = ["{", "}", "(", ")", "[", "]", ";", "=", "\"", "'", "<
 
 // How far the sheet must be dragged down by its top to close it.
 const SHEET_DISMISS_PX = 80;
+
+/*
+    The large screen title folds into the bar once the text has scrolled this far, and opens
+    again only near the top. The gap between the two keeps it from flickering at the edge.
+*/
+const TITLE_FOLD_PX = 24;
+const TITLE_UNFOLD_PX = 4;
 
 /*
     The phone layout: one editor, a bottom bar (a side rail when the phone is held sideways)
@@ -129,8 +136,12 @@ export class MobileShell implements Shell {
         });
         this.addSwipeToClose(grab);
 
-        // Sheets cover the editor only, so the title bar and the bottom bar stay in reach.
-        this.main = h("div", { className: "mobile-main" }, h("div", { className: "mobile-editor" }, this.group.element), deps.statusbar, this.buildAccessory(), this.sheet);
+        /*
+            Sheets cover the editor only, so the title bar and the bottom bar stay in reach. The
+            status line sits under the screen title, which keeps the bottom of the screen for the
+            coding keys and the bottom bar.
+        */
+        this.main = h("div", { className: "mobile-main" }, deps.statusbar, h("div", { className: "mobile-editor" }, this.group.element), this.buildAccessory(), this.sheet);
         this.element = h("div", { className: "mobile-shell" }, this.main, this.buildNav());
 
         this.viewport = this.disposables.add(new MobileViewport(document.documentElement));
@@ -141,6 +152,7 @@ export class MobileShell implements Shell {
         this.disposables.add(this.group.onDidChangeTabs.on(() => this.renderTabCount()));
         this.renderTabCount();
         this.trackEditorFocus();
+        this.trackTitleFold();
     }
 
     dispose(): void {
@@ -350,6 +362,32 @@ export class MobileShell implements Shell {
                     const view = this.group.view;
                     requestAnimationFrame(() => view.dispatch({ scrollIntoView: true }));
                 }
+            }),
+        );
+    }
+
+    // Marks the shell as scrolled, which folds the large title in the bar above into a small one.
+    private trackTitleFold(): void {
+        const update = (scrollTop: number): void => {
+            const folded = this.element.classList.contains("scrolled");
+            if (!folded && scrollTop > TITLE_FOLD_PX) {
+                this.element.classList.add("scrolled");
+            } else if (folded && scrollTop < TITLE_UNFOLD_PX) {
+                this.element.classList.remove("scrolled");
+            }
+        };
+        const onScroll = (event: Event): void => {
+            if (event.target === this.group.view.scrollDOM) {
+                update(this.group.view.scrollDOM.scrollTop);
+            }
+        };
+        // Scroll events do not bubble, so the group listens while they travel down to the editor.
+        this.group.element.addEventListener("scroll", onScroll, { capture: true, passive: true });
+        this.disposables.add(toDisposable(() => this.group.element.removeEventListener("scroll", onScroll, { capture: true })));
+        this.disposables.add(
+            this.deps.editors.onDidChangeActiveEditor.on(() => {
+                this.element.classList.remove("scrolled");
+                update(this.group.view.scrollDOM.scrollTop);
             }),
         );
     }

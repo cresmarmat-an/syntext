@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { USER_SETTINGS, USER_SETTING_KEYS, defaultUserSettings, isDefaultValue, parseUserSettings } from "./settings-schema";
 
 describe("settings schema", () => {
+    it("gives every setting a heading to be listed under", () => {
+        for (const key of USER_SETTING_KEYS) {
+            expect(USER_SETTINGS[key].heading.trim(), key).not.toBe("");
+        }
+    });
+
     it("accepts every default value", () => {
         for (const key of USER_SETTING_KEYS) {
             const definition = USER_SETTINGS[key];
@@ -23,6 +29,9 @@ describe("settings schema", () => {
     it("rounds numbers to the setting's step", () => {
         expect(USER_SETTINGS.fontSize.parse(13.6)).toBe(14);
         expect(USER_SETTINGS.uiZoom.parse(114)).toBe(110);
+        expect(USER_SETTINGS.cornerRoundness.parse(84)).toBe(80);
+        expect(USER_SETTINGS.cornerRoundness.parse(-20)).toBe(0);
+        expect(USER_SETTINGS.cornerRoundness.parse(500)).toBe(200);
         expect(USER_SETTINGS.autoSaveDelay.parse("1234")).toBe(1200);
         expect(USER_SETTINGS.autoSaveDelay.parse("")).toBeUndefined();
         expect(USER_SETTINGS.tabSize.parse(Number.NaN)).toBeUndefined();

@@ -9,6 +9,42 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+### Added
+
+- Corner roundness in Settings, under Appearance: from 0% for square corners to 200%, it
+  changes the corners of panels, buttons, tabs, menus, dialogs and the phone layout together.
+
+### Changed
+
+- The logo's six lines are now brushed silver, each running from white on the left into cool
+  steel on the right, with a soft shadow beneath so they read on light backgrounds too. This
+  covers the app icon, the Windows icon and installer picture, the Linux and Android icons, the
+  README and the mark inside the app. The Android themed icon stays one color.
+- A new, more organized desktop layout. A toolbar runs along the top with the app menu, Back
+  and Forward on the left and a Go to File field with its shortcut in the middle. Settings sits
+  at the bottom of the view icons, in line with them. The view icons, the side bar, the tab strip and the status bar share one frame
+  around the editor, split by thin lines. The Explorer names the open folder once, with its
+  buttons beside it, and Outline sits under it as its own section. Text uses the system font
+  in clearer sizes and weights, and links in the Markdown preview are underlined.
+- Settings groups each tab under small headings (such as Text, Indentation and Display), with
+  every switch and field in one column on the right.
+- Built-in file and folder icons are the logo's steel instead of a color per language.
+- Accents follow the logo: switches, main buttons, selected rows, the icons in Settings and
+  the phone's tab bar run from white into cool steel like the logo's lines. The open tab is
+  marked by its raised tile alone, with no line under it. Light themes use a deeper run of the same colors, so text on it stays easy to read.
+- Phones look and feel like a native phone app. The open file's name is a large title, with
+  its folder under it, and folds into a small centered title once the text scrolls; a tap on it
+  opens Go to File. The status line sits under the title, the editor runs edge to edge without
+  a tab strip (open files are under Tabs), and a frosted tab bar along the bottom shows each
+  item's icon over its label, with the open one filled in steel. Sheets have a grabber and
+  rounded top corners, and their lists (files, open files, More) are inset groups on a slightly
+  deeper page. Text follows one scale (34 for titles, 17 for rows, 13 for notes), and every
+  button and row is at least 44 pixels tall.
+- Settings on phones is a list of areas under a large title; each area opens on its own
+  screen with a back button, as inset groups of rows. Switches have phone proportions, choices
+  show their value on the right with a chevron, and numbers sit in small fields on the right.
+- The default dark and light editor backgrounds match the new surfaces.
+
 ## [0.1.7] - 2026-12-16
 
 ### Added

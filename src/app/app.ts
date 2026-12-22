@@ -137,9 +137,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
     applyPlatformClasses(platform, backend);
     applyEditorFont(settings);
     applyWindowZoom(settings, backend, reportError);
+    applyCornerRoundness(settings);
     settings.onDidChange.on((key) => {
         if (key === "uiZoom") {
             applyWindowZoom(settings, backend, reportError);
+        } else if (key === "cornerRoundness") {
+            applyCornerRoundness(settings);
         }
     });
 
@@ -598,6 +601,11 @@ function keepTopLines(editors: EditorArea, changeFont: () => void): void {
     for (const { view, scroll } of snapshots) {
         view.dispatch({ effects: scroll });
     }
+}
+
+// Every corner radius in the stylesheets is a base size times --roundness, so one setting scales them all.
+function applyCornerRoundness(settings: Settings): void {
+    document.documentElement.style.setProperty("--roundness", String(settings.get("cornerRoundness") / 100));
 }
 
 // Zooming the whole webview keeps dockview's and CodeMirror's mouse positions right, unlike CSS zoom.

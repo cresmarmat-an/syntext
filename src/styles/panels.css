@@ -39,10 +39,9 @@
     height: 28px;
     margin-right: 4px;
     padding: 0 8px;
-    border: 1px solid var(--border-soft);
+    border: 1px solid transparent;
     border-radius: var(--radius-small);
-    background: var(--bg-0);
-    box-shadow: var(--shadow-inset);
+    background: var(--field-bg);
     transition: border-color var(--transition-fast);
 }
 
@@ -67,6 +66,7 @@
 
 .panel-empty {
     padding: 18px 14px;
+    font-family: var(--font-ui);
     color: var(--text-2);
     font-size: var(--font-size-small);
     text-align: center;
@@ -137,10 +137,8 @@
 }
 
 .tab-pill.selected {
-    border-color: var(--border);
-    background: var(--bg-3);
+    background: var(--selection-fill);
     color: var(--text-0);
-    box-shadow: var(--shadow-control);
 }
 
 .tab-pill-close {
@@ -152,7 +150,7 @@
     margin-right: -6px;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-tiny);
     background: transparent;
     color: var(--text-2);
     visibility: hidden;
@@ -209,8 +207,9 @@
     color: var(--text-0);
 }
 
+/* The selected entry sits on a filled rounded tile, as in a source list. */
 .tree-row.selected {
-    background: var(--active);
+    background: var(--accent-wash);
     color: var(--text-0);
 }
 
@@ -241,7 +240,7 @@
     padding: 0 5px;
     border: 1px solid var(--accent);
     border-radius: var(--radius-small);
-    background: var(--bg-0);
+    background: var(--field-bg);
     color: var(--text-0);
     font: inherit;
     outline: none;
@@ -321,9 +320,9 @@
     gap: 2px;
     height: 28px;
     padding: 0 3px 0 8px;
-    border: 1px solid var(--border-soft);
+    border: 1px solid transparent;
     border-radius: var(--radius-small);
-    background: var(--bg-0);
+    background: var(--field-bg);
     box-shadow: var(--shadow-inset);
 }
 
@@ -559,7 +558,7 @@
 .chip {
     padding: 1px 7px;
     border: 1px solid var(--border-soft);
-    border-radius: 9px;
+    border-radius: var(--radius-capsule);
     background: var(--bg-3);
     color: var(--text-1);
     font-size: var(--font-size-tiny);
@@ -588,12 +587,12 @@
 .switch {
     position: relative;
     flex: none;
-    width: 30px;
+    width: 32px;
     height: 18px;
     padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    background: var(--bg-4);
+    border: 0;
+    border-radius: var(--radius-capsule);
+    background: var(--switch-off);
     transition: background var(--transition-fast), border-color var(--transition-fast);
 }
 
@@ -601,20 +600,19 @@
     position: absolute;
     top: 2px;
     left: 2px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--text-1);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    width: 14px;
+    height: 14px;
+    border-radius: calc(7px * var(--roundness));
+    background: var(--switch-knob);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
     transition: transform var(--transition-fast), background var(--transition-fast);
 }
 
 .switch.on {
-    border-color: transparent;
-    background: var(--accent);
+    background: var(--switch-on);
 }
 
 .switch.on .switch-knob {
-    transform: translateX(12px);
-    background: var(--accent-contrast);
+    background: var(--switch-knob-on);
+    transform: translateX(14px);
 }

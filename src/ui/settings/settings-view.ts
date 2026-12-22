@@ -52,6 +52,7 @@ interface SettingRow {
 
 interface Section {
     readonly id: SectionId;
+    readonly title: string;
     readonly element: HTMLElement;
     readonly navButton: HTMLButtonElement;
     // Applies the search and returns how many entries still show.
@@ -62,6 +63,10 @@ interface Section {
     The Settings page: preferences in tabs by area, applied as soon as they change. One tab
     shows at a time; a search looks through every tab and lists the matches under their
     tab names. Each changed setting has a Reset button that puts its default back.
+
+    On phones the page works as a stack of screens: a list of the areas under a large
+    "Settings" title, and each area on a screen of its own with a back button. Back, the
+    button or the system gesture, returns to the list.
 */
 export class SettingsView {
     private backdrop: HTMLElement | null = null;
@@ -72,6 +77,16 @@ export class SettingsView {
     private rows: SettingRow[] = [];
     private emptyMessage: HTMLElement | null = null;
     private content: HTMLElement | null = null;
+    private card: HTMLElement | null = null;
+    private largeTitle: HTMLElement | null = null;
+    // Phones: the screen's name small in the bar, shown once the large title scrolls away.
+    private compactTitle: HTMLElement | null = null;
+    // Phones scroll the whole screen, large title included, rather than the settings alone.
+    private screenBody: HTMLElement | null = null;
+    private backButton: HTMLButtonElement | null = null;
+    // Phones only: the area whose screen is showing, or null while the list of areas shows.
+    private mobileScreen: SectionId | null = null;
+    private screenBack: Disposable | null = null;
     // Kept across openings, so the page comes back on the tab it was left on.
     private selected: SectionId = "Editor";
     private readonly subscriptions: Disposable[] = [];
@@ -95,13 +110,16 @@ export class SettingsView {
         }
         this.build();
         this.setQuery(query);
-        this.search?.focus();
+        // On phones focus would raise the keyboard over the list, so only a search asks for it.
+        if (!this.deps.mobile || query !== "") {
+            this.search?.focus();
+        }
     }
 
     // Opens the page with the search cleared, on one tab.
     openSection(id: SectionId): void {
         this.open();
-        this.select(id);
+        this.showSection(id);
     }
 
     close(): void {
@@ -111,8 +129,16 @@ export class SettingsView {
         }
         this.backdrop?.remove();
         this.backdrop = null;
+        this.screenBack?.dispose();
+        this.screenBack = null;
+        this.mobileScreen = null;
         this.back?.dispose();
         this.back = null;
+        this.card = null;
+        this.largeTitle = null;
+        this.compactTitle = null;
+        this.screenBody = null;
+        this.backButton = null;
         this.search = null;
         this.keyboard = null;
         this.sections = [];
@@ -126,6 +152,45 @@ export class SettingsView {
         this.selected = id;
         this.setQuery("");
         this.content?.scrollTo({ top: 0 });
+    }
+
+    // On phones a tab opens as a screen of its own; on the desktop it shows beside the list.
+    private showSection(id: SectionId): void {
+        if (!this.deps.mobile) {
+            this.select(id);
+            return;
+        }
+        this.mobileScreen = id;
+        this.screenBack?.dispose();
+        this.screenBack = backStack.push(() => this.showSectionList());
+        this.select(id);
+        this.renderScreen();
+    }
+
+    private showSectionList(): void {
+        this.mobileScreen = null;
+        this.screenBack?.dispose();
+        this.screenBack = null;
+        this.setQuery("");
+        this.renderScreen();
+    }
+
+    private renderScreen(): void {
+        const screen = this.mobileScreen;
+        const section = this.sections.find((candidate) => candidate.id === screen);
+        this.card?.classList.toggle("showing-section", screen !== null);
+        const title = section === undefined ? "Settings" : section.title;
+        if (this.largeTitle !== null) {
+            this.largeTitle.textContent = title;
+        }
+        if (this.compactTitle !== null) {
+            this.compactTitle.textContent = title;
+        }
+        if (this.backButton !== null) {
+            this.backButton.hidden = screen === null;
+        }
+        this.screenBody?.scrollTo({ top: 0 });
+        this.card?.classList.remove("scrolled");
     }
 
     // Arrow keys move between tabs, as in any tab list; Home and End jump to the ends.
@@ -174,7 +239,7 @@ export class SettingsView {
         this.content = content;
         nav.append(...this.sections.map((section) => section.navButton));
         for (const section of this.sections) {
-            section.navButton.addEventListener("click", () => this.select(section.id));
+            section.navButton.addEventListener("click", () => this.showSection(section.id));
         }
         nav.addEventListener("keydown", (event) => this.moveTabFocus(event));
         if (!this.sections.some((section) => section.id === this.selected)) {
@@ -182,12 +247,8 @@ export class SettingsView {
         }
 
         const close = iconButton({ icon: icon("close"), label: "Close settings", className: "settings-close", onClick: () => this.close() });
-        const card = h(
-            "div",
-            { className: `settings card${this.deps.mobile ? " settings-full" : ""}`, attrs: { role: "dialog", "aria-modal": "true", "aria-label": "Settings", tabindex: "-1" } },
-            h("div", { className: "settings-header" }, h("div", { className: "settings-title", text: "Settings" }), search, close),
-            h("div", { className: "settings-body" }, nav, content),
-        );
+        const card = this.deps.mobile ? this.mobileCard(search, close, nav, content) : this.desktopCard(search, close, nav, content);
+        this.card = card;
         const backdrop = h("div", { className: "modal-backdrop settings-backdrop" }, card);
         backdrop.addEventListener("mousedown", (event) => {
             if (event.target === backdrop) {
@@ -206,6 +267,7 @@ export class SettingsView {
         });
         document.body.append(backdrop);
         this.backdrop = backdrop;
+        this.renderScreen();
         this.back = backStack.push(() => this.close());
 
         this.subscriptions.push(
@@ -219,6 +281,37 @@ export class SettingsView {
         this.emptyMessage = empty;
     }
 
+    private desktopCard(search: HTMLInputElement, close: HTMLButtonElement, nav: HTMLElement, content: HTMLElement): HTMLElement {
+        return h(
+            "div",
+            { className: "settings card", attrs: { role: "dialog", "aria-modal": "true", "aria-label": "Settings", tabindex: "-1" } },
+            h("div", { className: "settings-header" }, h("div", { className: "settings-title", text: "Settings" }), search, close),
+            h("div", { className: "settings-body" }, nav, content),
+        );
+    }
+
+    // Phones: a bar with Back and Close, the screen's large title, then the search and the list.
+    private mobileCard(search: HTMLInputElement, close: HTMLButtonElement, nav: HTMLElement, content: HTMLElement): HTMLElement {
+        const back = h("button", { className: "settings-back", attrs: { type: "button" } }, icon("chevronRight", "icon settings-back-chevron"), h("span", { text: "Settings" }));
+        back.addEventListener("click", () => this.showSectionList());
+        this.backButton = back;
+        const largeTitle = h("h1", { className: "settings-large-title", text: "Settings" });
+        this.largeTitle = largeTitle;
+        const compactTitle = h("div", { className: "settings-compact-title", text: "Settings", attrs: { "aria-hidden": "true" } });
+        this.compactTitle = compactTitle;
+        const body = h("div", { className: "settings-body" }, largeTitle, h("div", { className: "settings-search-row" }, search), nav, content);
+        this.screenBody = body;
+        const card = h(
+            "div",
+            { className: "settings card settings-full", attrs: { role: "dialog", "aria-modal": "true", "aria-label": "Settings", tabindex: "-1" } },
+            h("div", { className: "settings-header" }, back, compactTitle, close),
+            body,
+        );
+        // Once the large title has scrolled under the bar, the bar shows the screen's name instead.
+        body.addEventListener("scroll", () => card.classList.toggle("scrolled", body.scrollTop > largeTitle.offsetHeight), { passive: true });
+        return card;
+    }
+
     private setQuery(query: string): void {
         if (this.search !== null) {
             this.search.value = query;
@@ -230,9 +323,12 @@ export class SettingsView {
         const query = rawQuery.trim().toLowerCase();
         const searching = query !== "";
         let total = 0;
+        // The phone's list of areas shows no area's settings until one is picked.
+        const showingSection = !this.deps.mobile || this.mobileScreen !== null;
+        this.card?.classList.toggle("searching", searching);
         for (const section of this.sections) {
             const count = section.filter(query);
-            const active = !searching && section.id === this.selected;
+            const active = !searching && showingSection && section.id === this.selected;
             section.element.hidden = searching ? count === 0 : !active;
             section.element.classList.toggle("searching", searching);
             section.navButton.hidden = searching && count === 0;
@@ -275,7 +371,8 @@ export class SettingsView {
             "div",
             { className: `settings-row settings-row-${definition.control.kind}`, dataset: { setting: key } },
             h("div", { className: "settings-row-text" }, h("div", { className: "settings-row-label", text: definition.label }), h("div", { className: "settings-row-description", text: definition.description })),
-            h("div", { className: "settings-row-control" }, control.element, resetButton),
+            // Reset comes first, so every control's right edge lines up in one column.
+            h("div", { className: "settings-row-control" }, resetButton, control.element),
         );
         const searchText = [definition.group, definition.label, definition.description, ...definition.keywords].join(" ").toLowerCase();
         const row: SettingRow = { key, element, control, resetButton, searchText };
@@ -292,24 +389,45 @@ export class SettingsView {
         row.element.classList.toggle("modified", changed);
     }
 
+    /*
+        One tab's settings, split into small groups by their heading (Text, Indentation and so
+        on), in the order the schema lists them. A search hides the groups it leaves empty.
+    */
     private groupSection(group: SettingGroup): Section {
         const rows = this.rows.filter((row) => USER_SETTINGS[row.key].group === group);
         const version = group === "Updates" ? this.versionRow() : null;
-        const elements = version === null ? rows.map((row) => row.element) : [version, ...rows.map((row) => row.element)];
-        return this.section(group, elements, (query) => {
-            let visible = 0;
-            if (version !== null) {
-                const matches = matchesQuery("updates version installed check for updates install new release", query);
-                version.hidden = !matches;
-                visible += matches ? 1 : 0;
-            }
-            for (const row of rows) {
-                const matches = matchesQuery(row.searchText, query);
-                row.element.hidden = !matches;
-                visible += matches ? 1 : 0;
-            }
-            return visible;
+        const byHeading = new Map<string, SettingRow[]>();
+        for (const row of rows) {
+            const heading = USER_SETTINGS[row.key].heading;
+            byHeading.set(heading, [...(byHeading.get(heading) ?? []), row]);
+        }
+        const groups = [...byHeading].map(([heading, groupRows], index) => {
+            const holdsVersion = index === 0 && version !== null;
+            const elements = [...(holdsVersion && version !== null ? [version] : []), ...groupRows.map((row) => row.element)];
+            return { rows: groupRows, holdsVersion, element: settingsGroup(heading, elements) };
         });
+        return this.section(
+            group,
+            groups.map((entry) => entry.element),
+            (query) => {
+                const versionVisible = version !== null && matchesQuery("updates version installed check for updates install new release", query);
+                if (version !== null) {
+                    version.hidden = !versionVisible;
+                }
+                let visible = versionVisible ? 1 : 0;
+                for (const entry of groups) {
+                    let matching = 0;
+                    for (const row of entry.rows) {
+                        const matches = matchesQuery(row.searchText, query);
+                        row.element.hidden = !matches;
+                        matching += matches ? 1 : 0;
+                    }
+                    entry.element.hidden = matching === 0 && !(entry.holdsVersion && versionVisible);
+                    visible += matching;
+                }
+                return visible;
+            },
+        );
     }
 
     // The installed version, a button to look for a newer one, and one to install it once found.
@@ -353,7 +471,7 @@ export class SettingsView {
         const intro = h("div", { className: "settings-section-intro", text: "Shortcuts for the commands in the command palette. Shortcuts inside the editor, such as Ctrl+F, are not listed here." });
         return this.section(
             "Keyboard",
-            [intro, keyboard.element],
+            [intro, settingsGroup(null, [keyboard.element])],
             // Searching for the section itself lists every shortcut.
             (query) => keyboard.filter(matchesQuery("keyboard shortcuts keybindings keys", query) ? "" : query),
             "Keyboard shortcuts",
@@ -377,7 +495,7 @@ export class SettingsView {
             ),
             h("div", { className: "settings-row-control" }, open),
         );
-        return this.section("Extensions", [row], (query) => {
+        return this.section("Extensions", [settingsGroup(null, [row])], (query) => {
             const matches = matchesQuery("extensions installed enable disable remove uninstall plugins", query);
             row.hidden = !matches;
             return matches ? 1 : 0;
@@ -390,17 +508,23 @@ export class SettingsView {
         const element = h(
             "section",
             { className: "settings-section", dataset: { section: id }, attrs: { id: panelId, role: "tabpanel", "aria-labelledby": tabId } },
-            h("h2", { className: "settings-section-title" }, icon(SECTION_ICONS[id]), h("span", { text: title })),
+            h("h2", { className: "settings-section-title", text: title }),
             ...children,
         );
         const navButton = h(
             "button",
             { className: "settings-nav-item", ...(title === id ? {} : { title }), attrs: { type: "button", id: tabId, role: "tab", "aria-controls": panelId } },
-            icon(SECTION_ICONS[id]),
-            h("span", { text: id }),
+            h("span", { className: "settings-nav-icon" }, icon(SECTION_ICONS[id])),
+            h("span", { className: "settings-nav-label", text: id }),
+            this.deps.mobile ? icon("chevronRight", "icon settings-nav-chevron") : null,
         );
-        return { id, element, navButton, filter };
+        return { id, title, element, navButton, filter };
     }
+}
+
+// A card of rows under an optional small heading, as in a grouped list.
+function settingsGroup(heading: string | null, rows: HTMLElement[]): HTMLElement {
+    return h("div", { className: "settings-group" }, heading === null ? null : h("h3", { className: "settings-group-title", text: heading }), h("div", { className: "settings-group-rows" }, ...rows));
 }
 
 function matchesQuery(text: string, query: string): boolean {

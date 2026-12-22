@@ -23,7 +23,7 @@ export interface TitlebarDependencies {
     editors: EditorArea;
     window: WindowControls;
     updates: UpdateNotice;
-    // Phones get a smaller bar: the open file in a Go to File box and Settings; views are in the bottom bar.
+    // Phones get a smaller bar: the open file's name as the screen title and Settings; views are in the bottom bar.
     mobile: boolean;
     // Touch screens have no hover, so a long press shows the button's name through this instead.
     showHint: ((text: string) => void) | null;
@@ -39,16 +39,21 @@ interface TitleAction {
 }
 
 /*
-    The frameless window's title bar. On the desktop: the app menu and history buttons on the
-    left, the open folder's name in the middle (a button for Go to File), and the window
-    buttons on the right, with an install button before them while an update is waiting.
-    Every button is an icon; its name is in the tooltip.
+    The frameless window's title bar, a toolbar in three groups. On the desktop: the app menu
+    and the Back and Forward pair on the left; in the middle a field with the open folder's
+    name and the Go to File shortcut, which opens Go to File; on the right Settings, an install
+    button while an update is waiting, and the window buttons. Every button is an icon; its
+    name is in the tooltip.
 */
 export class Titlebar {
     readonly element: HTMLElement;
     private readonly actions: TitleAction[] = [];
     private readonly commandCenterLabel = h("span", { className: "command-center-label" });
-    private readonly breadcrumb = h("div", { className: "breadcrumb", attrs: { "data-tauri-drag-region": "" } });
+    private readonly commandCenterShortcut = h("kbd", { className: "command-center-shortcut" });
+    private readonly screenTitle = h("span", { className: "mobile-title" });
+    private readonly screenSubtitle = h("span", { className: "mobile-subtitle" });
+    // The file name the bar shows, small and centered, once the large title has scrolled away.
+    private readonly compactTitle = h("span", { className: "mobile-compact-title", attrs: { "aria-hidden": "true" } });
     private readonly updateButton: HTMLButtonElement;
     private readonly maximizeButton: HTMLButtonElement | null = null;
     private readonly disposables = new DisposableStore();
@@ -67,8 +72,10 @@ export class Titlebar {
             right.append(this.updateButton, this.action("settings", "Settings", "preferences.openSettings"));
         } else {
             const menuButton = iconButton({ icon: icon("menu"), label: "Application Menu", onClick: () => this.openAppMenu(menuButton) });
-            left.append(menuButton, this.action("arrowLeft", "Go Back", "navigate.back"), this.action("arrowRight", "Go Forward", "navigate.forward"));
+            const history = h("div", { className: "titlebar-group" }, this.action("arrowLeft", "Go Back", "navigate.back"), this.action("arrowRight", "Go Forward", "navigate.forward"));
+            left.append(menuButton, history);
             center.append(this.commandCenter());
+            // Settings sits at the bottom of the view icon strip on the desktop.
             right.append(this.updateButton);
         }
 
@@ -81,13 +88,16 @@ export class Titlebar {
                 maximize,
                 iconButton({ icon: icon("close"), label: "Close", className: "window-button close", onClick: () => void deps.window.close() }),
             );
-            right.append(windowControls);
+            right.append(h("div", { className: "titlebar-divider" }), windowControls);
             this.maximizeButton = maximize;
             deps.window.onResized(() => void this.updateMaximized());
             void this.updateMaximized();
         }
 
         this.element = h("header", { className: "titlebar", attrs: { "data-tauri-drag-region": "" } }, left, center, right);
+        if (deps.mobile) {
+            this.element.append(this.compactTitle);
+        }
 
         this.updateTooltips();
         this.disposables.add(deps.commands.onDidChange.on(() => this.updateTooltips()));
@@ -125,6 +135,9 @@ export class Titlebar {
             button.title = text;
             button.setAttribute("aria-label", text);
         }
+        const quickOpen = this.deps.commands.shortcutFor("workbench.quickOpen");
+        this.commandCenterShortcut.textContent = quickOpen ?? "";
+        this.commandCenterShortcut.hidden = quickOpen === null;
     }
 
     private openAppMenu(anchor: HTMLElement): void {
@@ -135,15 +148,23 @@ export class Titlebar {
 
     // The middle of the bar: the open folder's name, and a click away from any file in it.
     private commandCenter(): HTMLElement {
-        const button = h("button", { className: "command-center", attrs: { type: "button" } }, icon("search", "icon command-center-icon"), this.commandCenterLabel);
+        const button = h("button", { className: "command-center", attrs: { type: "button" } }, icon("search", "icon command-center-icon"), this.commandCenterLabel, this.commandCenterShortcut);
         button.addEventListener("click", () => this.deps.commands.execute("workbench.quickOpen"));
         this.actions.push({ button, label: "Go to File", command: "workbench.quickOpen" });
         return button;
     }
 
-    // Phones: where you are (folder and file) in a search box that opens Go to File.
+    /*
+        Phones: the screen title. The open file's name in large type, with its folder under it,
+        so it is always clear where you are. Tapping it opens Go to File to switch files.
+    */
     private locationButton(): HTMLElement {
-        const button = h("button", { className: "command-center mobile-location", attrs: { type: "button" } }, icon("search", "icon command-center-icon"), this.breadcrumb);
+        const button = h(
+            "button",
+            { className: "mobile-location", attrs: { type: "button" } },
+            h("span", { className: "mobile-title-row" }, this.screenTitle, icon("chevronDown", "icon mobile-title-chevron")),
+            this.screenSubtitle,
+        );
         button.addEventListener("click", () => this.deps.commands.execute("workbench.quickOpen"));
         this.actions.push({ button, label: "Go to File", command: "workbench.quickOpen" });
         return button;
@@ -167,19 +188,11 @@ export class Titlebar {
         if (active !== null) {
             segments.push(...pathSegments(root === null ? active : relativePath(root, active)));
         }
-        if (segments.length === 0) {
-            segments.push("Syntext");
-        }
-        const parts: Node[] = [];
-        segments.forEach((segment, index) => {
-            if (index > 0) {
-                parts.push(icon("chevronRight", "icon breadcrumb-separator"));
-            }
-            const isLast = index === segments.length - 1;
-            parts.push(h("span", { className: `breadcrumb-segment${isLast ? " current" : ""}`, text: segment, attrs: { "data-tauri-drag-region": "" } }));
-        });
-        this.breadcrumb.replaceChildren(...parts);
-        this.breadcrumb.title = active ?? root ?? "";
+        const title = segments.pop() ?? "Syntext";
+        this.screenTitle.textContent = title;
+        this.compactTitle.textContent = title;
+        this.screenSubtitle.textContent = segments.join(" / ");
+        this.screenSubtitle.hidden = segments.length === 0;
     }
 
     private renderUpdateButton(): void {

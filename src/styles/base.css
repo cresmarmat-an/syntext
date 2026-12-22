@@ -9,7 +9,7 @@ body {
     margin: 0;
     height: 100%;
     overflow: hidden;
-    background: var(--bg-0);
+    background: var(--app-bg);
     color: var(--text-0);
     font-family: var(--font-ui);
     font-size: var(--font-size-ui);
@@ -41,8 +41,8 @@ input::placeholder {
 }
 
 :focus-visible {
-    outline: 1px solid var(--accent);
-    outline-offset: -1px;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
 }
 
 kbd {
@@ -51,7 +51,7 @@ kbd {
     padding: 1px 5px;
     border: 1px solid var(--border);
     border-bottom-width: 2px;
-    border-radius: 4px;
+    border-radius: var(--radius-tiny);
     background: var(--bg-3);
     color: var(--text-1);
     font-family: var(--font-mono);
@@ -74,7 +74,7 @@ mark {
 
 ::-webkit-scrollbar-thumb {
     border: 3px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--radius-capsule);
     background: var(--border-strong);
     background-clip: padding-box;
 }
@@ -105,9 +105,9 @@ mark {
 }
 
 .card {
-    background: var(--panel-sheen), var(--bg-1);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius);
+    background: var(--card-bg);
+    border: 0;
+    border-radius: var(--radius-card);
     box-shadow: var(--shadow-panel);
 }
 
@@ -143,21 +143,16 @@ mark {
     gap: 8px;
     height: 32px;
     padding: 0 16px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-small);
-    background: linear-gradient(180deg, #f3f4f6, #dfe2e7);
-    color: #15181c;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--accent-fill);
+    color: var(--accent-contrast);
     font-weight: 600;
     box-shadow: var(--shadow-control);
 }
 
 .primary-button:hover {
-    background: linear-gradient(180deg, #ffffff, #e8ebef);
-}
-
-:root[data-theme="light"] .primary-button {
-    background: linear-gradient(180deg, #2a2f36, #15181c);
-    color: #f3f4f6;
+    filter: brightness(1.06);
 }
 
 .chip-button {
@@ -165,24 +160,23 @@ mark {
     align-items: center;
     gap: 6px;
     height: 26px;
-    padding: 0 10px;
-    border: 1px solid var(--border);
+    padding: 0 12px;
+    border: 0;
     border-radius: var(--radius-small);
-    background: var(--bg-2);
+    background: var(--tile-bg);
     color: var(--text-0);
     font-size: var(--font-size-small);
     box-shadow: var(--shadow-control);
 }
 
 .chip-button:hover {
-    background: var(--bg-3);
-    border-color: var(--border-strong);
+    filter: brightness(1.05);
 }
 
 .count-badge {
     min-width: 18px;
     padding: 0 6px;
-    border-radius: 9px;
+    border-radius: var(--radius-capsule);
     background: var(--bg-3);
     color: var(--text-1);
     font-size: var(--font-size-tiny);

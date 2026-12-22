@@ -1,19 +1,31 @@
 /*
-    The desktop workbench: activity bar, side bar, editor area over the bottom panel. Areas
-    meet edge to edge; a sash between them resizes on drag and resets on double click.
-    Layers, from the base up: activity bar (frame), side bar and bottom panel (chrome), editor
-    (sheet). Each lower area draws the shadow of the higher one along their shared edge, so
-    nothing needs a z-index that reaches across the layout.
+    The desktop workbench: activity bar, side bar, editor area over the bottom panel, all edge
+    to edge. The activity bar and the side bar form one column on the chrome surface, split
+    from the editor by a hairline; a sash over that hairline resizes the side bar on drag and
+    resets it on double click.
 */
 .desktop-workbench {
     display: flex;
     flex: 1;
     min-height: 0;
-    background: var(--bg-1);
 }
 
 .desktop-workbench.side-bar-right {
     flex-direction: row-reverse;
+}
+
+.activity-bar,
+.side-bar-host {
+    background: var(--chrome-bg);
+}
+
+.side-bar-host {
+    border-right: 1px solid var(--border-soft);
+}
+
+.side-bar-right .side-bar-host {
+    border-right: 0;
+    border-left: 1px solid var(--border-soft);
 }
 
 /* Activity bar */
@@ -25,57 +37,13 @@
     position: relative;
     isolation: isolate;
     width: var(--activity-bar-width);
-    padding: 4px 0;
-    border-right: 1px solid var(--border-soft);
-    background: var(--bg-0);
-}
-
-.side-bar-right .activity-bar {
-    border-right: 0;
-    border-left: 1px solid var(--border-soft);
-}
-
-/* Cast shadows along the edge that faces a higher layer. */
-.activity-bar::after,
-.side-bar-host::after,
-.panel-host::before {
-    content: "";
-    position: absolute;
-    z-index: 50;
-    pointer-events: none;
-}
-
-.activity-bar::after,
-.side-bar-host::after {
-    top: 0;
-    bottom: 0;
-    right: 0;
-    width: var(--cast-size);
-    background: linear-gradient(to left, var(--cast-shadow), var(--cast-shadow-soft) 35%, transparent);
-}
-
-.side-bar-right .activity-bar::after,
-.side-bar-right .side-bar-host::after {
-    left: 0;
-    right: auto;
-    background: linear-gradient(to right, var(--cast-shadow), var(--cast-shadow-soft) 35%, transparent);
-}
-
-.panel-host::before {
-    top: 0;
-    left: 0;
-    right: 0;
-    height: var(--cast-size);
-    background: linear-gradient(to bottom, var(--cast-shadow), var(--cast-shadow-soft) 35%, transparent);
-}
-
-.panel-host.maximized::before {
-    display: none;
+    padding: 8px 0;
 }
 
 .activity-section {
     display: flex;
     flex-direction: column;
+    gap: 2px;
 }
 
 .activity-item {
@@ -84,7 +52,7 @@
     align-items: center;
     justify-content: center;
     width: var(--activity-bar-width);
-    height: 44px;
+    height: 38px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -93,8 +61,8 @@
 }
 
 .activity-item .icon {
-    width: 22px;
-    height: 22px;
+    width: 19px;
+    height: 19px;
 }
 
 .activity-item:hover,
@@ -104,28 +72,19 @@
 }
 
 /*
-    The shown view's icon sits on a filled tile; there is no accent bar or wash. The tile is
-    drawn behind the icon so the button keeps its full size for clicks.
+    The shown view's icon sits on a filled tile; there is no accent bar. The tile is drawn
+    behind the icon so the button keeps its full size for clicks.
 */
 .activity-item.active::before {
     content: "";
     position: absolute;
     z-index: -1;
-    top: 5px;
-    bottom: 5px;
-    left: 7px;
-    right: 7px;
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-small);
-    background: var(--bg-3);
-    box-shadow: var(--shadow-inset);
-}
-
-/* On the light frame a white tile with a border reads more clearly than a gray one. */
-:root[data-theme="light"] .activity-item.active::before {
-    border-color: var(--border);
-    background: var(--bg-2);
-    box-shadow: var(--shadow-control);
+    top: 3px;
+    bottom: 3px;
+    left: 6px;
+    right: 6px;
+    border-radius: var(--radius);
+    background: var(--accent-wash);
 }
 
 /* Side bar */
@@ -137,14 +96,6 @@
     flex-direction: column;
     min-width: 0;
     overflow: hidden;
-    border-right: 1px solid var(--border-soft);
-    background: var(--panel-sheen), var(--bg-1);
-    box-shadow: inset 0 1px 0 var(--edge-light);
-}
-
-.side-bar-right .side-bar-host {
-    border-right: 0;
-    border-left: 1px solid var(--border-soft);
 }
 
 .view-container {
@@ -161,22 +112,41 @@
     align-items: center;
     gap: 4px;
     height: var(--panel-header-height);
-    padding: 0 8px 0 16px;
+    padding: 0 8px 0 14px;
 }
 
+/* The Explorer's folder section already names what the side bar shows, so the view's heading steps aside. */
+.side-bar:has(> .view-container-body > .pane-stack:not([hidden])) > .view-container-header {
+    display: none;
+}
+
+/*
+    Plain sentence case headings with a clear weight order: the view's name in bold, section
+    names small and gray, as in a source list.
+*/
 .view-container-title,
 .pane-title,
 .panel-view-tab {
-    color: var(--text-1);
+    white-space: nowrap;
+}
+
+.pane-title {
+    color: var(--text-2);
     font-size: var(--font-size-tiny);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    white-space: nowrap;
+}
+
+.panel-view-tab {
+    color: var(--text-1);
+    font-size: var(--font-size-small);
+    font-weight: 500;
 }
 
 .view-container-title {
     flex: 1;
+    color: var(--text-0);
+    font-size: 13px;
+    font-weight: 700;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -238,12 +208,32 @@
     border-top: 1px solid var(--border-soft);
 }
 
+/* The first section heads the side bar: the folder's name in bold, with its buttons always in view. */
+.pane:first-child > .pane-header-row {
+    height: var(--panel-header-height);
+}
+
+.pane:first-child .pane-title {
+    color: var(--text-0);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.pane:first-child > .pane-header-row .pane-actions {
+    opacity: 1;
+}
+
+/* Later sections, such as Outline, are quieter headings with room around them. */
+.pane + .pane > .pane-header-row {
+    height: 32px;
+}
+
 .pane-header-row {
     display: flex;
     flex: none;
     align-items: center;
-    height: 24px;
-    padding-right: 8px;
+    height: 26px;
+    padding: 0 8px 0 6px;
 }
 
 .pane-header {
@@ -324,6 +314,10 @@
     background: var(--editor-bg);
 }
 
+.editor-area.showing-welcome {
+    background: var(--app-bg);
+}
+
 .editor-area.showing-welcome > .editor-dock {
     display: none;
 }
@@ -335,8 +329,8 @@
     flex: none;
     flex-direction: column;
     min-height: 0;
-    border-top: 1px solid var(--border);
-    background: var(--bg-1);
+    border-top: 1px solid var(--border-soft);
+    background: var(--app-bg);
 }
 
 .panel-host.maximized {
@@ -347,12 +341,18 @@
 
 .bottom-panel .view-container-header {
     padding-left: 8px;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--chrome-bg);
 }
 
+/* The panel's views form a segmented picker: a recessed track with a raised thumb on the shown one. */
 .panel-view-tabs {
     display: flex;
-    align-self: stretch;
-    gap: 4px;
+    align-self: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-small);
+    background: var(--field-bg);
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
@@ -360,28 +360,37 @@
 
 .panel-view-tab {
     position: relative;
-    padding: 0 8px;
+    height: 22px;
+    padding: 0 12px;
     border: 0;
+    border-radius: var(--radius-tiny);
     background: transparent;
     color: var(--text-2);
 }
 
 .panel-view-tab:hover {
-    color: var(--text-1);
-}
-
-.panel-view-tab.selected {
     color: var(--text-0);
 }
 
-.panel-view-tab.selected::after {
-    content: "";
-    position: absolute;
-    left: 8px;
-    right: 8px;
-    bottom: 6px;
-    height: 1px;
-    background: var(--accent);
+.panel-view-tab.selected {
+    background: var(--tile-bg);
+    color: var(--text-0);
+    box-shadow: var(--shadow-control);
+}
+
+/* With a single view there is nothing to pick, so the picker reads as a plain heading. */
+.panel-view-tabs:has(> .panel-view-tab:only-child) {
+    padding: 0;
+    background: transparent;
+}
+
+.panel-view-tabs:has(> .panel-view-tab:only-child) .panel-view-tab {
+    padding: 0 6px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-0);
+    font-size: 13px;
+    font-weight: 700;
 }
 
 .bottom-panel .panel-frame-actions {
@@ -390,29 +399,56 @@
     border-left: 1px solid var(--border-soft);
 }
 
-/* Sashes: an invisible strip over the border that turns accent colored when used. */
+/*
+    Sashes: the vertical one fills the gutter beside the side bar pane, the horizontal one sits
+    over the hairline above the bottom panel. A short silver line shows in the middle when used.
+*/
 .sash {
     position: relative;
     z-index: 20;
     flex: none;
-    transition: background var(--transition-fast) 0.15s;
+}
+
+.sash::after {
+    content: "";
+    position: absolute;
+    border-radius: 1px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity var(--transition-fast) 0.15s;
 }
 
 .sash.vertical {
-    width: 4px;
-    margin: 0 -2px;
+    width: 6px;
+    margin: 0 -3px;
     cursor: ew-resize;
 }
 
+.sash.vertical::after {
+    top: 50%;
+    left: calc(50% - 1px);
+    width: 2px;
+    height: 48px;
+    margin-top: -24px;
+}
+
 .sash.horizontal {
-    height: 4px;
-    margin: -2px 0;
+    height: 6px;
+    margin: -3px 0;
     cursor: ns-resize;
 }
 
-.sash:hover,
-.sash.active {
-    background: var(--accent);
+.sash.horizontal::after {
+    left: 50%;
+    top: calc(50% - 1px);
+    width: 48px;
+    height: 2px;
+    margin-left: -24px;
+}
+
+.sash:hover::after,
+.sash.active::after {
+    opacity: 1;
 }
 
 /* While a sash is dragged the cursor stays the same over everything and nothing gets selected. */

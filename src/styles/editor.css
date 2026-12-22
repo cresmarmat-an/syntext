@@ -12,13 +12,14 @@
     background: var(--editor-bg);
 }
 
-/* The tab strip sits a step below the editor; the open file's tab rises out of it. */
+/* The tab strip sits above the editor under a hairline; the open file's tab is a raised tile on it. */
 .editor-group-header {
     display: flex;
     flex: none;
     height: var(--editor-tabs-height);
-    background: linear-gradient(to top, var(--cast-shadow-soft), transparent 10px), var(--bg-1);
-    box-shadow: 0 -1px 0 var(--border-soft) inset, 0 1px 0 var(--edge-light) inset;
+    padding: 0 4px;
+    background: var(--chrome-bg);
+    box-shadow: 0 -1px 0 var(--border-soft) inset;
 }
 
 .editor-tabs {
@@ -79,8 +80,10 @@
     align-items: center;
     gap: 6px;
     max-width: 240px;
+    margin: 5px 1px;
     padding: 0 4px 0 12px;
-    border-right: 1px solid var(--border-soft);
+    border: 0;
+    border-radius: var(--radius-small);
     color: var(--text-2);
     cursor: pointer;
     user-select: none;
@@ -92,18 +95,18 @@
 }
 
 /*
-    The open file's tab joins the editor below it and casts a soft shadow on the tabs beside
-    it; the accent line marks the group in use.
+    The open file's tab is a raised tile. In the group being worked in the tile is lifted
+    fully; in other groups it stays flat, so the group in use is easy to find.
 */
 .editor-tab.active {
     z-index: 1;
     color: var(--text-0);
-    background: var(--editor-bg);
-    box-shadow: 0 1px 0 var(--edge-light) inset, 6px 0 8px -6px var(--cast-shadow), -6px 0 8px -6px var(--cast-shadow);
+    background: var(--selection-fill);
 }
 
 .editor-group.focused .editor-tab.active {
-    box-shadow: 0 1px 0 var(--accent) inset, 6px 0 8px -6px var(--cast-shadow), -6px 0 8px -6px var(--cast-shadow);
+    background: var(--tab-active-bg);
+    box-shadow: var(--shadow-control);
 }
 
 .editor-tab.dragging {
@@ -151,7 +154,7 @@
     height: 20px;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-tiny);
     background: transparent;
     color: var(--text-2);
 }
@@ -351,7 +354,7 @@
     margin: 0 2px;
     padding: 0 6px;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--radius-tiny);
     background: var(--bg-3);
     color: var(--text-1);
 }
@@ -426,10 +429,9 @@
     height: 24px;
     margin: 0;
     padding: 0 8px;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     border-radius: var(--radius-small);
-    background: var(--bg-1);
-    box-shadow: var(--shadow-inset);
+    background: var(--field-bg);
     color: var(--text-0);
     font: inherit;
     font-family: var(--font-mono);
@@ -444,9 +446,9 @@
     height: 24px;
     margin: 0;
     padding: 0 10px;
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: var(--radius-small);
-    background: var(--bg-3);
+    background: var(--tile-bg);
     background-image: none;
     box-shadow: var(--shadow-control);
     color: var(--text-0);
@@ -454,7 +456,7 @@
 }
 
 .editor-host .cm-editor .cm-button:hover {
-    background: var(--bg-4);
+    filter: brightness(1.05);
 }
 
 .editor-host .cm-editor .cm-panel.cm-search [name="close"] {
@@ -462,7 +464,7 @@
     right: 8px;
     width: 22px;
     height: 22px;
-    border-radius: 4px;
+    border-radius: var(--radius-tiny);
     color: var(--text-2);
     font-size: 16px;
     line-height: 20px;
@@ -486,39 +488,11 @@
     color: var(--text-0);
 }
 
-/* Built-in file glyphs take a tint from their language when no icon theme is active. */
-.file-glyph {
-    color: var(--text-2);
-}
-
+/* Built-in file and folder glyphs share the logo's steel when no icon theme is active. */
+.file-glyph,
 .folder-glyph {
-    color: var(--text-2);
+    color: var(--icon-silver);
 }
-
-.file-glyph[data-language="typescript"],
-.file-glyph[data-language="typescriptreact"] { color: #4c8dff; }
-.file-glyph[data-language="javascript"],
-.file-glyph[data-language="javascriptreact"] { color: #e3c14b; }
-.file-glyph[data-language="rust"] { color: #e0835a; }
-.file-glyph[data-language="python"] { color: #5aa0e0; }
-.file-glyph[data-language="json"],
-.file-glyph[data-language="jsonc"] { color: #d6a84a; }
-.file-glyph[data-language="html"],
-.file-glyph[data-language="xml"] { color: #e8724a; }
-.file-glyph[data-language="css"],
-.file-glyph[data-language="scss"] { color: #7a8cff; }
-.file-glyph[data-language="markdown"] { color: #8fb3d9; }
-.file-glyph[data-language="go"] { color: #4fc3d9; }
-.file-glyph[data-language="java"] { color: #d9805a; }
-.file-glyph[data-language="csharp"] { color: #9b7fe0; }
-.file-glyph[data-language="cpp"],
-.file-glyph[data-language="c"] { color: #6b9ae0; }
-.file-glyph[data-language="lua"],
-.file-glyph[data-language="luau"] { color: #5f7ee8; }
-.file-glyph[data-language="shellscript"] { color: #6fcf8f; }
-.file-glyph[data-language="sql"] { color: #d98fbf; }
-.file-glyph[data-language="toml"],
-.file-glyph[data-language="yaml"] { color: #c98fe0; }
 
 /* The active file's path under the tabs, one segment per folder. */
 .editor-breadcrumbs {
