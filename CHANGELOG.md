@@ -9,11 +9,6 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
-### Fixed
-
-- The terminal in the bottom panel had a darker box than the panel around it. It now uses the
-  panel's own background in every theme, also after switching themes with a terminal open.
-
 ## [0.1.8] - 2026-12-22
 
 ### Added
@@ -59,6 +54,11 @@ Unreleased as you go, and rename that heading to the new version before you push
   Syntext Folder on phones), New File and Show All Commands with their keys on the right, and
   the recent folders in the same plain rows. This applies on desktop and phones.
 - The default dark and light editor backgrounds match the new surfaces.
+
+### Fixed
+
+- The terminal in the bottom panel had a darker box than the panel around it. It now uses the
+  panel's own background in every theme, also after switching themes with a terminal open.
 
 ## [0.1.7] - 2026-12-16
 
