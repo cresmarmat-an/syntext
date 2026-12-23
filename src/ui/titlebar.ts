@@ -62,7 +62,7 @@ export class Titlebar {
         const left = h("div", { className: "titlebar-section left" });
         const right = h("div", { className: "titlebar-section right" });
         const center = h("div", { className: "titlebar-center", attrs: { "data-tauri-drag-region": "" } });
-        this.updateButton = iconButton({ icon: icon("download"), label: "Install Update", className: "update-button", onClick: () => void deps.updates.showAvailable() });
+        this.updateButton = iconButton({ icon: icon("update"), label: "Install Update", className: "update-button", onClick: () => void deps.updates.showAvailable() });
         if (deps.showHint !== null) {
             addLongPressHint(this.updateButton, deps.showHint);
         }

@@ -37,7 +37,7 @@ const SECTION_ICONS: Record<SectionId, IconName> = {
     Editor: "edit",
     Appearance: "palette",
     Files: "files",
-    Updates: "download",
+    Updates: "update",
     Keyboard: "keyboard",
     Extensions: "extensions",
 };
@@ -434,9 +434,9 @@ export class SettingsView {
     private versionRow(): HTMLElement {
         const { updates } = this.deps;
         const description = h("div", { className: "settings-row-description", text: "Looking up the installed version..." });
-        const check = h("button", { className: "modal-button", attrs: { type: "button" } }, icon("download"), h("span", { text: "Check for Updates" }));
+        const check = h("button", { className: "modal-button", attrs: { type: "button" } }, icon("update"), h("span", { text: "Check for Updates" }));
         const installLabel = h("span");
-        const install = h("button", { className: "modal-button primary", attrs: { type: "button" } }, icon("download"), installLabel);
+        const install = h("button", { className: "modal-button primary", attrs: { type: "button" } }, icon("update"), installLabel);
         check.addEventListener("click", () => {
             check.disabled = true;
             void updates.checkNow().finally(() => {

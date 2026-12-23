@@ -75,8 +75,11 @@ const ICON_PATHS = {
     edit: '<path d="M14.5 5.5l4 4L9 19H5v-4z"/><path d="M12.5 7.5l4 4"/>',
     palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.5-1.8-.4-1.2.3-2.2 1.5-2.2h2a3.5 3.5 0 0 0 3.5-3.5c0-5.2-3.8-9.5-8.5-9.5z"/><circle cx="7.8" cy="11.5" r="1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="8" r="1" fill="currentColor" stroke="none"/>',
     keyboard: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><path d="M6 10h.5M9 10h.5M12 10h.5M15 10h.5M18 10h.5M6 13h.5M18 13h.5M9 13h6"/>',
-    // An arrow into a tray: an update is ready to install.
-    download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 16.5v1.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1.5"/>',
+    /*
+        Two heavier arcs chasing each other round a circle, each ending in a solid arrowhead:
+        updates. Refresh is one thin arc with an open head, so the two read as different actions.
+    */
+    update: '<path d="M5 12a7 7 0 0 1 12.2-4.7M19 12a7 7 0 0 1-12.2 4.7" stroke-width="2.4"/><path d="M19.6 4.9l-.3 5.3-5.2-1.5z" fill="currentColor" stroke-width="1.2"/><path d="M4.4 19.1l.3-5.3 5.2 1.5z" fill="currentColor" stroke-width="1.2"/>',
     folderClose: '<path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2h7.4a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10 11.5l4 4M14 11.5l-4 4"/>',
     // A page with a tab on top, for the list of open files.
     tabs: '<path d="M3.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V10.5a1.5 1.5 0 0 0-1.5-1.5H3.5z"/><path d="M3.5 9V5.5A1.5 1.5 0 0 1 5 4h5a1.5 1.5 0 0 1 1.5 1.5V9M14 6.5h4.5"/>',

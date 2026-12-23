@@ -15,9 +15,10 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 - Corner roundness in Settings, under Appearance: from 0% for square corners to 200%, it
   changes the corners of panels, buttons, tabs, menus, dialogs and the phone layout together.
-- An update button above Settings at the bottom of the view icons, drawn as a download arrow.
-  It checks for updates until a newer release is found, then turns into a button that installs
-  it. Check for Updates in Settings uses the same arrow.
+- An update button above Settings at the bottom of the view icons, drawn as two arrows
+  circling each other. It checks for updates until a newer release is found, then turns into a
+  button that installs it. Every update action in Settings, More and the phone's title bar uses
+  the same icon.
 
 ### Changed
 

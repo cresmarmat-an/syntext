@@ -41,7 +41,7 @@ export class ActivityBar {
             this.buttons.set(item.view, { button, item });
             top.append(button);
         }
-        this.updateButton = h("button", { className: "activity-item update-item", attrs: { type: "button" } }, icon("download"));
+        this.updateButton = h("button", { className: "activity-item update-item", attrs: { type: "button" } }, icon("update"));
         this.updateButton.addEventListener("click", () => this.onUpdateClick());
         this.settingsButton = h("button", { className: "activity-item", attrs: { type: "button" } }, icon("settings"));
         this.settingsButton.addEventListener("click", () => deps.commands.execute("preferences.openSettings"));

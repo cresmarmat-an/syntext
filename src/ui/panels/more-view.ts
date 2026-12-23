@@ -56,7 +56,7 @@ const GROUPS: ReadonlyArray<{ label: string; entries: readonly MoreEntry[] }> = 
         entries: [
             { command: "preferences.openSettings", label: "Settings", icon: "settings" },
             { command: "preferences.colorTheme", label: "Color Theme", icon: "palette" },
-            { command: "help.checkForUpdates", label: "Check for Updates", icon: "download" },
+            { command: "help.checkForUpdates", label: "Check for Updates", icon: "update" },
         ],
     },
 ];
