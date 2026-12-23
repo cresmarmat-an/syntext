@@ -239,7 +239,7 @@ function buildWorkbench(root: HTMLElement, services: Services, isMac: boolean): 
                   },
               })
             : null;
-    themes.onDidChangeKind.on(() => terminal?.refreshTheme());
+    themes.onDidApplyColors.on(() => terminal?.refreshTheme());
     const extensionsPanel = new ExtensionsPanel({ extensions, reportError, notify });
 
     const workbench = h("div", { className: `workbench ${platform.mobile ? "mobile" : "desktop"}` });

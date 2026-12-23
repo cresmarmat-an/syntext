@@ -9,6 +9,11 @@ Unreleased as you go, and rename that heading to the new version before you push
 
 ## [Unreleased]
 
+### Fixed
+
+- The terminal in the bottom panel had a darker box than the panel around it. It now uses the
+  panel's own background in every theme, also after switching themes with a terminal open.
+
 ## [0.1.8] - 2026-12-22
 
 ### Added

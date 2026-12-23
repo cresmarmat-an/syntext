@@ -292,13 +292,18 @@ function cssVariable(name: string): string {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-// Terminal colors follow the workbench stylesheet so they change with the theme.
+/*
+    Terminal colors follow the workbench stylesheet so they change with the theme. The background
+    is the bottom panel's own (--app-bg), so the rows the terminal paints, the padding around them
+    and the strip under the last row read as one surface.
+*/
 function terminalTheme(): ITheme {
+    const background = cssVariable("--app-bg");
     return {
-        background: cssVariable("--bg-1"),
+        background,
         foreground: cssVariable("--text-0"),
         cursor: cssVariable("--accent"),
-        cursorAccent: cssVariable("--bg-1"),
+        cursorAccent: background,
         selectionBackground: cssVariable("--selection"),
     };
 }

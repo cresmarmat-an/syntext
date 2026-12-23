@@ -31,7 +31,8 @@ export class ThemeService {
     private iconThemeRequest = 0;
     private pendingColorTheme: Promise<void> = Promise.resolve();
     private pendingIconTheme: Promise<void> = Promise.resolve();
-    readonly onDidChangeKind = new Emitter<ThemeKind>();
+    // Fired after every color theme is applied, also between two themes of the same kind.
+    readonly onDidApplyColors = new Emitter<ThemeKind>();
     readonly onDidFail = new Emitter<string>();
 
     constructor(
@@ -95,10 +96,8 @@ export class ThemeService {
         this.engine.setTheme(theme);
         applyTokenStylesheet(this.engine.colorMap);
         applyThemeColors(theme);
-        if (theme.kind !== this.kind) {
-            this.kind = theme.kind;
-            this.onDidChangeKind.emit(theme.kind);
-        }
+        this.kind = theme.kind;
+        this.onDidApplyColors.emit(theme.kind);
     }
 
     private async applyIconTheme(themeId: string | null): Promise<void> {
